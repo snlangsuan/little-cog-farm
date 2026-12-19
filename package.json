@@ -1,0 +1,2 @@
+{ "name": "little-cog-farm", "version": "1.0.0", "private": true, "type": "module",
+  "scripts": { "start": "bun serve.js", "dev": "bun serve.js", "test": "bun test tests" } }

@@ -1,0 +1,58 @@
+// ตัวรันบล็อก: generator ที่คืน "การกระทำ" ทีละอย่าง ให้ sim เอาไปใช้เวลาและลงผล
+export function* exec(list, ctx, depth = 0) {
+  for (const b of list) {
+    switch (b.op) {
+      case 'rep':
+        for (let i = 0; i < b.n; i++) { ctx.iter?.(b, i + 1); yield* exec(b.body, ctx, depth); yield { op: 'idle', b, zero: true }; }
+        break;
+      case 'forever':
+        while (true) { yield* exec(b.body, ctx, depth); yield { op: 'idle', b, dur: 0.1 }; }
+      case 'until':
+        while (!ctx.cond(b.c)) { yield { op: 'think', b, dur: 0.06 }; yield* exec(b.body, ctx, depth); yield { op: 'idle', b, dur: 0.04 }; }
+        break;
+      case 'if':
+        yield { op: 'think', b, dur: 0.1 };
+        if (ctx.cond(b.c)) yield* exec(b.body, ctx, depth);
+        break;
+      case 'ifelse':
+        yield { op: 'think', b, dur: 0.1 };
+        yield* exec(ctx.cond(b.c) ? b.body : b.else, ctx, depth);
+        break;
+      case 'call':
+        yield { op: 'call', b, dur: 0.08 };
+        if (depth < 8) yield* exec(ctx.fn || [], ctx, depth + 1);
+        break;
+      case 'charge':
+        if (!ctx.plugged()) { yield { op: 'charge', b, dur: .5 }; break; }
+        for (let i = 0; i < 160 && !ctx.topped(); i++) yield { op: 'charge', b, dur: .5 };
+        yield { op: 'charged', b, dur: .05 }; break;
+      case 'haul': case 'plug': case 'goto': {
+        const L = ctx[b.op](b); if (!L) { yield { op: b.op, b }; break; }
+        for (const op of L) yield { op, b }; break;
+      }
+      // ไปหยิบจากที่เก็บของใกล้สุด / เอาของในตะกร้ากลับไปเก็บ
+      case 'fetch': case 'store': {
+        if (b.op === 'store' && ctx.empty()) { yield { op: 'nope', b, dur: .5, msg: 'ตะกร้าว่าง ไม่มีอะไรให้เก็บ' }; break; }
+        const L = ctx.haul(); if (!L) { yield { op: 'haul', b }; break; }
+        for (const op of L) yield { op, b }; yield { op: b.op === 'fetch' ? 'take' : 'deliver', b }; break;
+      }
+      // ส่งวัตถุดิบเข้าคิวของเครื่อง / ไปรับของที่เสร็จแล้ว ไม่ยืนรอ ถ้ายังไม่มีอะไรให้ทำก็ข้ามไปบล็อกถัดไป
+      case 'put': case 'get': {
+        const no = ctx.whyNot(b); if (no) { yield { op: 'nope', b, dur: .5, msg: no }; break; }
+        const L = ctx.goto(b); if (!L) { yield { op: 'goto', b }; break; }
+        for (const op of L) yield { op, b }; yield { op: b.op === 'put' ? 'load' : 'unload', b }; break;
+      }
+      // เครื่องผลิตหนึ่งรอบ ของไม่พอหรือถาดเต็มก็ข้ามไป
+      case 'make': {
+        while (ctx.busy()) yield { op: 'busy', b, dur: .1 };
+        const no = ctx.start(b.r); if (no) { yield { op: 'nope', b, dur: .6, msg: no }; break; }
+        while (ctx.busy()) yield { op: 'busy', b, dur: .1 }; break;
+      }
+      case 'fwd': case 'back':
+        for (let i = 0; i < b.n; i++) yield { op: b.op, b };
+        break;
+      default:
+        yield { op: b.op, b };
+    }
+  }
+}
