@@ -73,10 +73,10 @@ export function makeHen() {
   const P = parts(), me = (g) => { const m = new THREE.Mesh(g, M.hen); m.castShadow = m.receiveShadow = true; return m; }, h = new G(), b = new G(), neck = new G(), lid = me(P.lid), bd = me(P.body); const hat = new THREE.Mesh(P.hat, M.solid2); hat.castShadow = hat.receiveShadow = true; hat.position.set(0, .194, -.012); hat.rotation.x = -.2; hat.rotation.z = -.07; neck.add(me(P.neck), lid, hat); lid.visible = false;
   const legs = [-1, 1].map((e) => { const l = me(P.leg); l.position.set(e * .064, .085, .012); l.rotation.y = e * .22; h.add(l); return l; }), wings = [P.wl, P.wr].map(({ g, O }) => { const m = me(g); m.position.set(O[0], O[1] - .15, O[2]); b.add(m); return m; });
   b.position.y = .15; bd.position.y = -.15; neck.position.set(0, .15, .02); b.add(bd, neck); h.add(b); let tp = 0, look = 0; const s0 = Math.random() * 9;
-  return { g: h, b, neck, legs, pose(w, walk, peck) {
+  return { g: h, b, neck, legs, pose(w, walk, peck, fly = 0) {
     const q = sin(w * 11), t = w + s0, still = (1 - walk) * (1 - tp), br = sin(t * 2.4); legs.forEach((l, i) => { const a = (i ? q : -q) * walk; l.rotation.x = a * .6; l.position.y = .085 + Math.max(0, -a) * .022; });
     b.position.y = .15 + Math.abs(q) * .014 * walk; b.rotation.z = q * .085 * walk; b.scale.set(1 + br * .006, 1 - br * .006, 1 + br * .006); tp += (peck - tp) * .3; b.rotation.x = tp * .72 + sin(t * .7) * .015 * still; neck.rotation.x = tp * .5 - sin(w * 22) * .05 * walk; neck.position.z = .02 + sin(w * 22) * .008 * walk;
     const tgt = Math.round(sin(t * .9) * 1.4) * .42; look += (tgt * still - look) * .22; neck.rotation.y = look; neck.rotation.z = look * -.22 + sin(t * .37) * .035 * still;   // หันขวับเป็นจังหวะ เอียงคอสงสัย
-    const fl = Math.max(0, sin(t * .31) - .95) * 20 * still; wings.forEach((m, i) => { const e = i ? 1 : -1; m.rotation.z = e * fl * (.55 + sin(t * 28) * .4); }); lid.visible = t % 3.7 < .13 || (t % 11 > 5 && t % 11 < 5.12);
+    const fl = fly ? 1.15 : Math.max(0, sin(t * .31) - .95) * 20 * still;   // fly = กำลังบิน กระพือปีกถี่ wings.forEach((m, i) => { const e = i ? 1 : -1; m.rotation.z = e * fl * (.55 + sin(t * 28) * .4); }); lid.visible = t % 3.7 < .13 || (t % 11 > 5 && t % 11 < 5.12);
   } };
 }

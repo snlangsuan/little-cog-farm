@@ -1,5 +1,5 @@
 // เครื่องวาดภาพ: WebGPU (ถ้าเครื่องไม่รองรับ three.js จะสลับเป็น WebGL2 เอง), กล้อง, แสง, ท้องฟ้า, post-processing
-import { THREE, C, damp, lerp, clamp, smooth } from './kit.js';
+import { THREE, C, damp, lerp, clamp, smooth, snowK } from './kit.js';
 import { pass, uniform, vec3, vec4, vec2, float, mix, smoothstep, positionLocal, normalize, dot, pow, max, time, mx_fractal_noise_float, mx_noise_float, screenUV, screenSize, length, saturation, floor, fract, sin, step, renderOutput } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -103,10 +103,11 @@ export class Gfx {
     const p = sim.s.time / DAY; let i = 0; while (KEYS[i + 1][0] < p) i++;
     const a = KEYS[i], b = KEYS[i + 1], t = (p - a[0]) / (b[0] - a[0]), mixc = (o, n) => o.copy(a[n]).lerp(b[n], t);
     this.rainK = damp(this.rainK ?? 0, sim.s.rain > 0 ? 1 : 0, .9, dt);
-    const R = this.rainK, night = smooth(.62, .74, p) * (1 - smooth(.93, 1, p)); this.night = night;
+    this.snowK = damp(this.snowK ?? 0, sim.evNow?.('snow') ? 1 : 0, .35, dt); snowK.value = smooth(.15, 1, this.snowK);
+    const R = Math.max(this.rainK, this.snowK * .55), night = smooth(.62, .74, p) * (1 - smooth(.93, 1, p)); this.night = night;
     const grey = this._g ||= new THREE.Color(); grey.set('#8fa3b4').multiplyScalar(lerp(1, .22, night));
     mixc(this.sun.color, 1); this.sun.intensity = lerp(a[2], b[2], t) * (1 - R * .62);
-    mixc(this.u.top.value, 3).lerp(grey, R * .75); mixc(this.u.hor.value, 4).lerp(grey, R * .7);
+    mixc(this.u.top.value, 3).lerp(grey, R * .75); mixc(this.u.hor.value, 4).lerp(grey, R * .7); if (this.snowK > .01) { const w = (this._w ||= new THREE.Color()).set('#d6dee6').multiplyScalar(lerp(1, .25, night)); this.u.top.value.lerp(w, this.snowK * .6); this.u.hor.value.lerp(w, this.snowK * .7); }
     mixc(this.hemi.color, 5); mixc(this.hemi.groundColor, 6); const H = lerp(a[7], b[7], t); this.hemi.intensity = H * .42;
     this.scene.fog.color.copy(this.u.hor.value); this.u.sunCol.value.copy(this.sun.color); this.u.night.value = night; this.u.cloud.value = lerp(.5, .82, R);
     // ดวงอาทิตย์เดินจากตะวันออกไปตะวันตก กลางคืนใช้แสงจันทร์จากทิศคงที่

@@ -28,7 +28,8 @@ export function* exec(list, ctx, depth = 0) {
         for (let i = 0; i < 160 && !ctx.topped(); i++) yield { op: 'charge', b, dur: .5 };
         yield { op: 'charged', b, dur: .05 }; break;
       case 'haul': case 'plug': case 'goto': {
-        const L = ctx[b.op](b); if (!L) { yield { op: b.op, b }; break; }
+        const k = b.op === 'goto' && b.m === 'store' ? 'haul' : b.op === 'goto' && b.m === 'pad' ? 'plug' : b.op;   // ขับไปที่ ที่เก็บของ / แท่นชาร์จ ใช้ทางเดียวกับบล็อกรุ่นเก่า
+        const L = ctx[k](b); if (!L) { yield { op: k, b }; break; }
         for (const op of L) yield { ...step(op), b }; break;
       }
       // ไปแหล่งน้ำใกล้สุด ตักจนเต็มถัง แล้วกลับมาช่องเดิม หันหน้าทางเดิม
@@ -39,11 +40,14 @@ export function* exec(list, ctx, depth = 0) {
         for (const op of L) yield { op, b }; yield { op: 'draw', b };
         for (let i = 0; i < 6; i++) { const M = ctx.back(from); if (!M) { yield { op: 'lost', b }; break; } if (!M.length) break; for (const op of M) yield { op, b }; } break;
       }
-      // ไปหยิบจากที่เก็บของใกล้สุด / เอาของในตะกร้ากลับไปเก็บ
+      // ไปหยิบจากที่เก็บของใกล้สุด / เอาของในตะกร้าไปเก็บแล้วกลับมาที่เดิม
       case 'fetch': case 'store': {
         if (b.op === 'store' && ctx.empty()) { yield { op: 'nope', b, dur: .5, msg: 'ตะกร้าว่าง ไม่มีอะไรให้เก็บ' }; break; }
-        const L = ctx.haul(); if (!L) { yield { op: 'haul', b }; break; }
-        for (const op of L) yield { ...step(op), b }; yield { op: b.op === 'fetch' ? 'take' : 'deliver', b }; break;
+        const from = ctx.pos(), L = ctx.haul(); if (!L) { yield { op: 'haul', b }; break; }
+        for (const op of L) yield { ...step(op), b }; yield { op: b.op === 'fetch' ? 'take' : 'deliver', b };
+        // เก็บเสร็จแล้วขับกลับช่องเดิม หันหน้าทางเดิม (แบบตักน้ำ) จะได้วนรอบถัดไปจากจุดเดิมได้
+        if (b.op === 'store' && L.length) for (let i = 0; i < 6; i++) { const M = ctx.back(from); if (!M) { yield { op: 'lost', b }; break; } if (!M.length) break; for (const op of M) yield { ...step(op), b }; }
+        break;
       }
       // ส่งวัตถุดิบเข้าคิวของเครื่อง / ไปรับของที่เสร็จแล้ว ไม่ยืนรอ ถ้ายังไม่มีอะไรให้ทำก็ข้ามไปบล็อกถัดไป
       case 'put': case 'get': {

@@ -42,7 +42,7 @@ export const power = {
   noElec(x, y) { const k = this.cell(x, y)?.b?.k; return !!BUILDS[k]?.free; },
   wired(x, y) { if (!this.s.features.power || this.noElec(x, y)) return true; const t = this.netAt(x, y); return !!t && (t.main || t.src > 0); },
   juice(x, y) { if (!this.s.features.power || this.noElec(x, y)) return true; const t = this.netAt(x, y); return !!t && (t.main ? this.s.pw : t.e) > 0; },
-  pull(x, y, n) { if (!this.s.features.power) return; const t = this.netAt(x, y); if (!t || t.main) this.drain(n); else t.e = Math.max(0, t.e - n); },
+  pull(x, y, n) { if (!this.s.features.power) return; const t = this.netAt(x, y); if (!t || t.main) { this.drain(n); const o = this.root(x, y), k = o ? this.bld(...o).k : '?'; (this.by ||= {})[k] = (this.by[k] || 0) + n; } else t.e = Math.max(0, t.e - n); },
   devCell(id) { const k = { foi: 'tower', mo: 'kitchen', kuk: 'coop' }[id]; return this.spots[k]?.[0]?.slice(0, 2) || null; },
   // เครื่องที่ยังไม่ได้ต่อไฟ
   loose() { const L = []; if (this.s.features.power) for (const k of NEEDS) for (const [x, y] of this.spots[k] || []) if (!this.wired(x, y)) L.push([k, x, y]); return L; },
@@ -65,15 +65,15 @@ export const power = {
   },
   tickPower(dt) {
     const s = this.s; if (!s.features.power) return; let gen = s.legacy ? OLD_GEN : 0; const out = {};
-    for (const k of SOURCES) { out[k] = 0; for (const [x, y] of this.spots[k] || []) { const v = this.yieldOf(k, x, y)[0] * BUILDS[k].gen, t = this.netAt(x, y); if (t.main) out[k] += v; else t.e = Math.min(6 + t.bat * BUILDS.battery.store2, t.e + v * dt); } gen += out[k]; }
+    const units = []; for (const k of SOURCES) { out[k] = 0; for (const [x, y] of this.spots[k] || []) { const [f, why] = this.yieldOf(k, x, y), v = f * BUILDS[k].gen, t = this.netAt(x, y), cap = 6 + t.bat * BUILDS.battery.store2; if (t.main) out[k] += v; else t.e = Math.min(cap, t.e + v * dt); units.push({ k, x, y, v, max: BUILDS[k].gen * (k === 'wind' ? 1.5 : k === 'wheel' ? 1.3 : 1), why, main: t.main, e: t.e, cap }); } gen += out[k]; }
     const cap = this.store(); if (s.fuel > 0) s.fuel -= dt * (this.spots.biogen?.length || 0); else if (this.spots.biogen && s.pw < cap * .35) { const f = this.bioFood(); if (f) { this.addStock(f, -1); s.fuel = f === 'wood' ? 14 : 6; this.emit('burn', { item: f }); } }
     let on = ''; for (const [x, y] of this.spots.lamp || []) { this.pull(x, y, .12 * dt); on += this.wired(x, y) && this.juice(x, y) ? 1 : 0; } if (this.isNight) for (const [x, y] of this.spots.street || []) this.pull(x, y, .04 * dt); if (on !== this._lamps) { this._lamps = on; this._aux = null; }
     s.pw = Math.min(cap, s.pw + gen * dt); let load = 0;
     for (const id in this.rt) {
       if (!this.uses(id)) continue; const r = this.rt[id], e = this.batt(id); let a = 0; if (e >= BOT_CAP) continue;
-      if (!(r.act && ['fwd', 'back', 'home', 'seek'].includes(r.act.op)) && this.plugAt(id, r.x, r.y)) { const t = this.bld(r.x, r.y)?.k === 'charger' ? this.netAt(r.x, r.y) : null; if (t && !t.main) { a = Math.min(CHARGE * dt, t.e); t.e -= a; } else { a = Math.min(CHARGE * dt, s.pw); s.pw -= a; load += a; } if (a < CRANK * dt) { a = CRANK * dt; } }
+      if (!(r.act && ['fwd', 'back', 'home', 'seek'].includes(r.act.op)) && this.plugAt(id, r.x, r.y)) { const t = this.bld(r.x, r.y)?.k === 'charger' ? this.netAt(r.x, r.y) : null; if (t && !t.main) { a = Math.min(CHARGE * dt, t.e); t.e -= a; } else { a = Math.min(CHARGE * dt, s.pw); s.pw -= a; load += a; (this.by ||= {}).charge = (this.by.charge || 0) + a; } if (a < CRANK * dt) { a = CRANK * dt; } }
       if (s.fit[id]?.top === 'solar') a += this.sun() * .5 * dt; if (a) s.bat[id] = Math.min(BOT_CAP, e + a);
     }
-    const u = (load + (this.used || 0)) / Math.max(dt, .001); this.used = 0; this.pwr = { gen, out, cap, use: (this.pwr?.use || 0) * .96 + u * .04, e: s.pw };
+    const u = (load + (this.used || 0)) / Math.max(dt, .001); this.used = 0; const by = { ...(this.pwr?.by || {}) }, w = Math.max(dt, .001); for (const k of new Set([...Object.keys(by), ...Object.keys(this.by || {})])) { by[k] = (by[k] || 0) * .96 + ((this.by?.[k] || 0) / w) * .04; if (by[k] < .005) delete by[k]; } this.by = {}; this.pwr = { gen, out, cap, use: (this.pwr?.use || 0) * .96 + u * .04, e: s.pw, units, by };
   },
 };

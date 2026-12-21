@@ -112,6 +112,7 @@ export function bladeGeo(w, l, bend) {
 
 export const rimK = uniform(.3);
 export const wind = uniform(1);   // แรงลม ใช้ร่วมกันทั้งโลก
+export const snowK = uniform(0);   // หิมะปกคลุม 0..1 ใช้ร่วมกันทั้งพื้นและหญ้า
 export const M = {};
 export function initMaterials() {
   const dt = attribute('dt', 'vec4'), L3 = dt.xyz, kd = floor(dt.w.add(.04)), edge = fract(dt.w.add(.04)).sub(.04).div(.9).clamp(0, 1);
@@ -164,7 +165,7 @@ export function initMaterials() {
   }
   M.rot = S({ side: THREE.DoubleSide, roughness: .8 }); M.rot.colorNode = vec3(1.4, .62, .4).mul(art());
   M.tree = S({ side: THREE.DoubleSide, roughness: .85 }); M.tree.positionNode = sway(.05, .35); M.tree.emissiveNode = vertexColor().rgb.mul(.06); M.tree.colorNode = art();
-  M.grass = S({ side: THREE.DoubleSide, roughness: .95 }); M.grass.positionNode = sway(.16, 2.2); M.grass.emissiveNode = vertexColor().rgb.mul(.06);
+  M.grass = S({ side: THREE.DoubleSide, roughness: .95 }); M.grass.positionNode = sway(.16, 2.2); M.grass.emissiveNode = vertexColor().rgb.mul(.06).add(vec3(.62, .66, .72).mul(snowK.mul(smoothstep(.02, .2, positionGeometry.y))));
   // ขอบเรืองแสงฟ้านุ่มๆ แยกวัตถุออกจากฉากหลัง
   const rim = pow(dot(normalView, positionViewDirection).clamp(0, 1).oneMinus(), 3.2).mul(rimK);
   for (const k of ['solid', 'solid2', 'bot', 'bot2', 'paint', 'paint2', 'paint0', 'metal']) M[k].emissiveNode = vec3(1, .84, .56).mul(rim).mul(vc.mul(.6).add(.4));

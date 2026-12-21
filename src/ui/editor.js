@@ -3,7 +3,7 @@ import { tx } from '../data/names.js';
 import { rebase } from '../data/rebase.js';
 import { BLOCKS, CATS, CONDS, SEEKS, AHEAD, AXES, CMPS, DEVICES, blockName, makeBlock, cloneBlocks, countBlocks, walk } from '../data/blocks.js';
 import { MARKS } from '../data/builds.js';
-import { MACH, HOPPER, takes } from '../data/factory.js';
+import { MACH, HOPPER, takes, outsOf } from '../data/factory.js';
 import { BUILDS } from '../data/builds.js';
 import { PRODS, FEEDS } from '../data/items.js';
 import { CROPS, DISHES, ITEMS, ZONES, itemName } from '../data/items.js';
@@ -49,7 +49,7 @@ export class Editor {
   changed() { this.pop(); this.render(); this.app.onProgram(this.id); }
   peers() { const t = DEVICES[this.id].type; return Object.keys(this.sim.s.devs).filter((x) => x !== this.id && DEVICES[x].type === t && this.sim.s.devs[x].k === this.sim.s.devs[this.id].k); }
   givers() { return this.peers().filter((x) => this.sim.prog(x).main.length); }
-  allowed() { const t = DEVICES[this.id].type; return Object.keys(BLOCKS).filter((o) => this.sim.s.blocks.includes(o) && (!BLOCKS[o].dev || BLOCKS[o].dev.includes(t))); }
+  allowed() { const t = DEVICES[this.id].type; return Object.keys(BLOCKS).filter((o) => this.sim.s.blocks.includes(o) && !BLOCKS[o].old && (!BLOCKS[o].dev || BLOCKS[o].dev.includes(t))); }
 
   // คัดลอกไปแท็บอื่นของเครื่องนี้ หุ่นที่ทำงานอยู่ไม่สะดุด และย้อนกลับได้ในแท็บปลายทาง
   // all = แทนที่ทั้งแท็บ, ไม่งั้นต่อท้ายของเดิม
@@ -125,10 +125,14 @@ export class Editor {
       case 'feed': return this.opt(b[k] === 'any' ? 'อะไรก็ได้' : itemName(b[k]), I[b[k]], () => this.list([['any', 'อะไรก็ได้', null, 'เลือกที่ได้ไข่มากสุดในคิวก่อน'], ...Object.keys(FEEDS).filter((c) => S.crops.includes(c) || (c === 'mash' && S.builds.includes('mill'))).map((c) => [c, itemName(c), I[c], `ได้ไข่ ${FEEDS[c].eggs} ฟอง${FEEDS[c].fast > 1 ? ' ออกไข่ไวขึ้นครึ่งเท่า ทำจากโรงโม่' : ''}`])], b[k], set));
       case 'dish': return this.opt(b[k] === 'any' ? 'อะไรก็ได้' : itemName(b[k]), I[b[k]], () => this.list([['any', 'อะไรก็ได้', null, 'จานแรกที่ของในคิวพอ'], ...S.dishes.map((c) => [c, DISHES[c].name, I[c], Object.entries(DISHES[c].need).map(([i, n]) => `${itemName(i)} ${n}`).join(' + ')])], b[k], set));
       case 'item': return this.opt(itemName(b[k]), I[b[k]], () => this.list(this.goods().map((c) => [c, itemName(c), I[c], `มี ${S.stock[c] || 0} ชิ้น`]), b[k], set));
-      case 'mach': return this.opt(BUILDS[b[k]].name, I['b:' + b[k]], () => this.list(this.machs().map((m) => [m, BUILDS[m].name, I['b:' + m], 'รับ ' + takes(m).filter((i) => this.knows(i)).map(itemName).join(' ')]), b[k], set));
+      case 'mach': return this.opt(BUILDS[b[k]].name, I['b:' + b[k]], () => this.list(this.machs().map((m) => [m, BUILDS[m].name, I['b:' + m], b.op === 'get' ? 'ทำ ' + outsOf(m).filter((i) => this.knows(i)).map(itemName).join(' ') : 'รับ ' + takes(m).filter((i) => this.knows(i)).map(itemName).join(' ')]), b[k], (v) => { set(v); if (b.item && b.item !== 'any' && b.op === 'get' && !outsOf(v).includes(b.item)) b.item = 'any'; }));
+      // ขับไปที่: ที่เก็บของ / แท่นชาร์จ ใกล้สุด หรือเครื่องที่ตั้งไว้
+      case 'place': { const nm = (v) => (v === 'store' ? 'ที่เก็บของ' : v === 'pad' ? 'แท่นชาร์จ' : BUILDS[v].name), im = (v) => (v === 'store' ? I['b:barn'] : v === 'pad' ? I['b:charger'] : I['b:' + v]); return this.opt(nm(b[k]), im(b[k]), () => this.list([['store', 'ที่เก็บของ', im('store'), 'ลังหรือยุ้งที่ใกล้ที่สุด'], ['pad', 'แท่นชาร์จ', im('pad'), 'แท่นชาร์จที่ใกล้ที่สุด'], ...(S.builds.some((m) => MACH[m]) ? this.machs() : []).map((m) => [m, BUILDS[m].name, im(m), 'ไปยืนข้างเครื่องนี้'])], b[k], set)); }
+      // ไปรับ: ของอย่างเดียวที่เครื่องนั้นทำ หรือทุกอย่าง
+      case 'out': { const os = outsOf(b.m || 'mill').filter((i) => this.knows(i)); return this.opt(b[k] === 'any' ? 'ทุกอย่าง' : itemName(b[k]), I[b[k]], () => this.list([['any', 'ทุกอย่าง', null, 'รับทุกอย่างที่ทำเสร็จจนตะกร้าเต็ม'], ...os.map((i) => [i, itemName(i), I[i], 'รับเฉพาะอย่างนี้'])], b[k], set)); }
       case 'recipe': { const A = MACH[this.kind].rec.filter((r) => Object.keys(r.in).every((i) => this.knows(i))), R = A.filter((r, i) => A.findIndex((q) => q.out === r.out) === i), say = (r) => { const L = A.filter((q) => q.out === r.out), f = (q) => Object.entries(q.in).map(([i, n]) => `${itemName(i)} ${n}`).join(' + '); return L.length > 1 ? L.map(f).join(' หรือ ') : `${f(r)} ใช้ ${r.time} วินาที`; }; return this.opt(b[k] === 'any' ? 'อะไรก็ได้ที่ของพอ' : itemName(b[k]), I[b[k]], () => this.list([['any', 'อะไรก็ได้ที่ของพอ', null, 'ดูจากของที่มีในคิว'], ...R.map((r) => [r.out, itemName(r.out), I[r.out], say(r)])], b[k], set)); }
       case 'zone': return this.opt(ZN[b[k]], null, () => this.list(ZONES.map((z, i) => [i + 1, ZN[i + 1], null, `ห่างหอ ${z[0] + 2}-${z[1] + 2} ช่อง`]), b[k], set));
-      case 'seek': return this.opt(SEEKS[b[k]], null, () => this.list(Object.entries(SEEKS), b[k], set));
+      case 'seek': return this.opt(SEEKS[b[k]], null, () => this.list(Object.entries(SEEKS).filter(([t]) => t !== 'pest' || this.app.sim.s.conds.includes('pest')), b[k], set));
       case 'cond': return this.cond(b);
     }
   }

@@ -6,7 +6,7 @@ import { PIPED } from '../sim/sim.js';
 import { LMIN } from '../data/terrain.js';
 import { DEVICES } from '../data/blocks.js';
 import { BUILDS, TOOLS, PAD_BOTS, ELEC, FACES } from '../data/builds.js';
-const GROUPS = [['อาคาร', ['barn', 'shed', 'cold', 'chest', 'tower', 'kitchen', 'coop']], ['เครื่องมือ', ['t:axe', 't:hammer', 't:dig', 't:fill']], ['โรงงาน', ['mill', 'press', 'husker', 'oven', 'packer', 'comp']], ['ไฟฟ้า', ['solar', 'wind', 'wheel', 'biogen', 'battery', 'pole', 'charger']], ['แสงสว่าง', ['torch', 'street', 'lanterns']], ['ระบบน้ำ', ['pump', 'pipe', 'upipe', 'drip', 'well']], ['ช่วยปลูก', ['lamp', 'compost', 'nursery', 'sapling']], ['ทาง', ['path', 'road', 'ramp', 'bridge', 'turn', 'mark', 'pad', 'fence']], ['ของแต่ง', ['flowers', 'scarecrow', 'bench', 'pinwheels']]];
+const GROUPS = [['อาคาร', ['barn', 'shed', 'cold', 'chest', 'tower', 'kitchen', 'coop']], ['เครื่องมือ', ['t:axe', 't:hammer', 't:dig', 't:fill']], ['โรงงาน', ['mill', 'press', 'husker', 'oven', 'packer', 'comp', 'dryer', 'jampot', 'belt']], ['ไฟฟ้า', ['solar', 'wind', 'wheel', 'biogen', 'battery', 'pole', 'charger']], ['แสงสว่าง', ['torch', 'street', 'lanterns']], ['ระบบน้ำ', ['pump', 'pipe', 'upipe', 'drip', 'well']], ['ช่วยปลูก', ['tunnel', 'hive', 'lamp', 'compost', 'nursery', 'sapling', 'fs_mango', 'fs_rambutan', 'fs_orange', 'fs_apple', 'fs_grape']], ['ทาง', ['path', 'road', 'ramp', 'bridge', 'turn', 'mark', 'pad', 'fence']], ['ของแต่ง', ['flowers', 'scarecrow', 'bench', 'pinwheels', 'trophy1', 'trophy2', 'trophy3']]];
 export class BuildMode {
   constructor(app) { this.app = app; this.on = false; this.k = null; this.r = 0; }
   get sim() { return this.app.sim; }

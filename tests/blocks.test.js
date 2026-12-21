@@ -1,10 +1,12 @@
+import { MACH } from '../src/data/factory.js';
+import { itemName } from '../src/data/items.js';
 import { rebase } from '../src/data/rebase.js';
 import { FINDS, X0, Y0, X1, Y1 } from '../src/data/terrain.js';
 // ตรวจว่าบล็อกทุกตัวและเงื่อนไขทุกข้อทำตรงกับข้อความบนบล็อก และคำใบ้ทุกเควสใช้ได้จริงในไร่หลายสภาพ
 import { frameTalk, standing, blockers } from '../src/engine/stage.js';
 import { test, expect } from 'bun:test';
 import { Sim } from '../src/sim/sim.js';
-import { BLOCKS, CONDS, B, makeBlock, walk } from '../src/data/blocks.js';
+import { BLOCKS, CONDS, B, makeBlock, walk, upgradeList } from '../src/data/blocks.js';
 import { QUESTS } from '../src/data/quests.js';
 import { PLANS, planOf, rehearse } from '../src/data/plans.js';
 import { NAMES, tx, FARM } from '../src/data/names.js';
@@ -117,6 +119,9 @@ test('เงื่อนไขทุกข้อ จริงและเท็�
   a.s.stock = { carrot: 2 }; C(false, { k: 'stock', item: 'carrot', n: 3 }, 'mo'); a.s.stock.carrot = 3; C(true, { k: 'stock', item: 'carrot', n: 3 }, 'mo'); C(false, { k: 'full', item: 'carrot' }); a.s.stock.carrot = 999; C(true, { k: 'full', item: 'carrot' }); a.s.coop.feed = 0; a.s.coop.eggs = 0; C(true, { k: 'troughempty' }, 'kuk'); C(false, { k: 'haseggs' }, 'kuk'); a.s.coop.feed = 2; a.s.coop.eggs = 2; C(false, { k: 'troughempty' }, 'kuk'); C(true, { k: 'haseggs' }, 'kuk');
   a.s.features.power = false; a.build('mill', 5, 16, 0); C(true, { k: 'mneed', mc: 'mill' }); C(false, { k: 'mdone', mc: 'mill' }); a.mach(5, 16).in = { wheat: 2 }; C(false, { k: 'mneed', mc: 'mill' }); a.mach(5, 16).out = { flour: 1 }; C(true, { k: 'mdone', mc: 'mill' });
   r.x = 3; r.y = 2; C(true, { k: 'row', ax: 'x', n: 4, cmp: 'ge' }); C(false, { k: 'row', ax: 'x', n: 5, cmp: 'ge' }); C(true, { k: 'row', ax: 'x', n: 4, cmp: 'eq' }); C(false, { k: 'row', ax: 'x', n: 3, cmp: 'le' }); C(true, { k: 'row', ax: 'y', n: 2, cmp: 'le' }); C(false, { k: 'row', ax: 'y', n: 3, cmp: 'ge' }); r.x = -1; C(false, { k: 'row', ax: 'x', n: 1, cmp: 'ge' });
+  { const q = a.soil(r.x, r.y); Object.assign(q, { t: 1, c: 'lettuce', g: .3, pz: 1 }); C(true, { k: 'pest' }); q.pz = 0; C(false, { k: 'pest' }); }
+  C(true, { k: 'inseason', item: 'wheat' });
+  C(false, { k: 'storm' }); a.egStart(); a.eventsOn(); a.seasonsOn(); C(true, { k: 'inseason', item: 'rice' }); C(false, { k: 'inseason', item: 'wheat' }); C(false, { k: 'storm' }); a.eg.ev.next.at = a.now + 10; C(true, { k: 'storm' });
   expect(Object.keys(CONDS).filter((k) => !conds.has(k))).toEqual([]);
 });
 test('คำใบ้ผ่านจริงทุกเควส แม้แปลงว่าง รก หรือมีผักอื่นขวาง', () => {
@@ -213,4 +218,26 @@ test('ย้ายคำสั่งข้ามหุ่น: ชดเชยร
   ];
   for (const [i, p] of P.entries()) for (const [x, y] of [['slak', 'nut'], ['nut', 'slak'], ['fueang', 'plao'], ['plao', 'fueang']]) { const s = spots(x, p); expect(s.length).toBeGreaterThan(2); expect([i, x, y, spots(y, rebase(p, a.home(x), a.home(y)))]).toEqual([i, x, y, s]); }
   const q = rebase(P[0], a.home('slak'), a.home('nut')); expect(q.main[2].body[1].n).toBe(7); const f = { main: [B.forever(B.fetch('carrot', 6), B.put('press'), B.store())], fn: [] }; expect(rebase(f, [3, 0], [1, 0]).main[0].body.length).toBe(3);
+});
+test('fruit dishes cook in the kitchen', () => {
+  const a = farm(); a.addDevice('mo'); a.build('kitchen', -6, 1, 0); a.fruitsOn(); expect(a.s.dishes).toEqual(expect.arrayContaining(['mangorice', 'loikaew', 'ocake']));
+  a.s.stock = { mango: 2, rice: 2 }; a.setProg('mo', { main: [B.forever(B.cook('mangorice'), B.wait(1))], fn: [] }); a.run('mo');
+  expect(run(a, 'fueang', [B.fetch('mango', 2), B.fetch('rice', 2), B.put('kitchen'), B.wait(14), B.get('kitchen'), B.store()], 60).filter((m) => !m.startsWith('ในคิว'))).toEqual([]); expect(a.s.stock.mangorice).toBe(1);
+});
+test('packer packs veggie and fruit crates', () => {
+  const R = MACH.packer.rec; expect(R.find((r) => r.out === 'cratej').in).toEqual({ juice: 1, tjuice: 1 }); expect(R.find((r) => r.out === 'cratef').in).toEqual({ mjuice: 1, ojuice: 1 });
+  expect(itemName('cratej')).toBe('ลังน้ำผัก'); expect(itemName('cratef')).toBe('ลังน้ำผลไม้');
+});
+test('old logistics blocks upgrade to the merged set, palette hides them', () => {
+  const ops = (L) => L.map((b) => b.op + (b.m ? ':' + b.m : '') + (b.item ? ':' + b.item : ''));
+  const L = upgradeList([B.take('wheat', 4), B.goto('mill'), B.load(), B.wait(2), B.goto('mill'), B.unload(), B.haul(), B.deliver(), B.home(), B.deliver(), B.plug(), B.haul(), B.load(), B.rep(2, B.deliver())]);
+  expect(ops(L)).toEqual(['fetch:wheat', 'put:mill', 'wait', 'get:mill:any', 'store', 'store', 'home', 'goto:pad', 'goto:store', 'put:mill', 'rep']); expect(ops(L.at(-1).body)).toEqual(['store']);
+  for (const o of ['take', 'load', 'unload', 'deliver', 'haul', 'plug']) expect(BLOCKS[o].old).toBe(true);
+  const a = farm(); a.s.blocks = ['deliver', 'haul', 'take', 'fwd']; a.s.devs.fueang.progs[0].main = [B.haul(), B.deliver()]; const b = new Sim(JSON.parse(a.save())); expect(b.s.blocks.sort()).toEqual(['fetch', 'fwd', 'goto', 'store']); expect(b.s.devs.fueang.progs[0].main.map((x) => x.op)).toEqual(['store']);
+});
+test('get picks one item from a machine, goto drives to store or pad', () => {
+  const a = farm(); a.build('mill', -2, 4, 0); const m = a.mach(-2, 4); m.out = { flour: 3, chilip: 2 };
+  expect(run(a, 'fueang', [B.get('mill', 'chilip'), B.store()], 20)).toEqual([]); expect(a.s.stock.chilip).toBe(2); expect(m.out).toEqual({ flour: 3 });
+  expect(run(a, 'fueang', [B.get('mill', 'chilip')], 5)).toEqual(['โรงโม่ยังไม่มีพริกป่นที่ทำเสร็จ']);
+  expect(run(a, 'fueang', [B.fwd(3), B.goto('store'), B.goto('pad')], 30)).toEqual([]);
 });

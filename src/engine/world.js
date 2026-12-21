@@ -1,5 +1,5 @@
 // โลก: ดาวดวงเล็กที่เดินไปได้ทั้งดวง ผาที่สูง แม่น้ำ บึง ต้นไม้ ฟ้า และดาวเพื่อนบ้านไกลๆ
-import { THREE, Kit, M, C, tone, rng, noise, fbm, smooth, lerp, clamp } from './kit.js';
+import { THREE, Kit, M, C, tone, rng, noise, fbm, smooth, lerp, clamp, snowK } from './kit.js';
 import { positionWorld, positionLocal, time, vec3, vec2, float, mix, mx_noise_float, smoothstep, normalView, normalWorld, positionViewDirection, dot, pow, uniform, normalize, transformNormalToView, vertexColor, floor, fract, abs, mod, fwidth, max, min, texture } from 'three/tsl';
 import { X0, Y0, X1, Y1, GW, GH, CX, CY, levelOf, cellAt, LIVE, levelH } from '../data/terrain.js';
 const PI = Math.PI;
@@ -36,7 +36,8 @@ export class World {
     const mat = new THREE.MeshStandardNodeMaterial({ roughness: .95 }), P = positionWorld.xz, n1 = mx_noise_float(P.mul(3)), n2 = mx_noise_float(P.mul(13)), flat = smoothstep(.86, .97, normalWorld.y);
     const on = flat, chk = mod(floor(P.x.add(.5)).add(floor(P.y.add(.5))), 2), f = abs(fract(P).sub(.5)), w = fwidth(P).mul(1.1).add(.006), line = max(smoothstep(w.x.add(.012), float(.006), f.x), smoothstep(w.y.add(.012), float(.006), f.y));
     const base = vertexColor().rgb.mul(smoothstep(-.2, .25, mx_noise_float(vec3(P.x.mul(.9), P.y.mul(1.5), 4))).mul(.12).add(.92)).mul(n1.mul(.045).add(n2.mul(.03)).add(1)).mul(mix(float(1), chk.mul(.06).add(.97), on)), wet = smoothstep(-.1, .02, positionWorld.y), strata = smoothstep(-.2, .35, mx_noise_float(vec3(P.x.mul(.7), positionWorld.y.mul(5), P.y.mul(.7)))), rock = mix(vec3(.72, .5, .3), vec3(.9, .72, .48), strata).mul(n2.mul(.06).add(1));
-    mat.colorNode = mix(mix(rock, base, smoothstep(.5, .82, normalWorld.y)), vec3(1, 1, .94), line.mul(on).mul(this.gridK).mul(wet)).mul(mix(float(.42), float(1), smoothstep(-2.5, -.6, positionWorld.y)));   // หลุมยิ่งลึกยิ่งมืด
+    mat.colorNode = mix(mix(rock, base, smoothstep(.5, .82, normalWorld.y)), vec3(1, 1, .94), line.mul(on).mul(this.gridK).mul(wet)).mul(mix(float(.42), float(1), smoothstep(-2.5, -.6, positionWorld.y)));
+    { const pat = smoothstep(-.45, .25, mx_noise_float(vec3(positionWorld.x.mul(1.3), 0, positionWorld.z.mul(1.3)))).mul(.35).add(.65); mat.colorNode = mix(mat.colorNode, vec3(.93, .95, .99), snowK.mul(smoothstep(.55, .9, normalWorld.y)).mul(pat).mul(smoothstep(-.4, -.05, positionWorld.y))); }   /* หิมะเกาะพื้นราบ เป็นหย่อมๆ ไม่ลงก้นหลุม */   // หลุมยิ่งลึกยิ่งมืด
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.add(m); this.ground = m; this.sides();
   }
   // แก้ผืนดินเฉพาะบริเวณ ไม่ต้องคำนวณใหม่ทั้งดาว
@@ -133,12 +134,41 @@ export class World {
     // แกนทึบสีเงา ปิดใต้ท้องพุ่ม
     const P = [[0, prof(.02)[1] - .03]]; for (let i = 1; i <= 8; i++) { const [R, y] = prof(i / 8 * .97); P.push([R * .93, y - .015]); } const [Re, ye] = prof(.97); P.push([Re * .55, ye - .03], [0, ye + .02]); const cg = new THREE.LatheGeometry(P.map((p) => new THREE.Vector2(...p)).reverse(), 20); k.add(cg, pal[3] || '#173f22', { m: 'paint', p: c });
   }
+  // กิ่งเรียว: ท่อโค้งที่โคนอ้วนปลายเล็ก ผิวเปลือกนูนเป็นริ้ว
+  // root > 0: โคนแผ่เป็นพูราก ร่องเปลือกเป็นสีเข้ม สันเปลือกสีอ่อน
+  limb(k, pts, r0, r1, root = 0, seed = 1) {
+    const cv = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), n = root ? 22 : 12, rs = 16, g = new THREE.TubeGeometry(cv, n, 1, rs), p = g.attributes.position, c = new THREE.Vector3(), K = [], A = C('#3e2619'), B = C('#6b4430'), D = C('#94664a'), o = new THREE.Color();
+    for (let i = 0; i <= n; i++) { const t = i / n, R = r0 + (r1 - r0) * Math.pow(t, .7), fl = root * Math.pow(clamp(1 - t * 5), 2.2); cv.getPointAt(t, c); for (let j = 0; j <= rs; j++) { const v = i * (rs + 1) + j, a = j / rs * 6.283, lobe = .5 - .5 * Math.cos(a * 5 + seed), gr = Math.sin(a * 9 + Math.sin(t * 9 + seed) * .8); const w = R * (1 + fl * (.35 + 1.1 * lobe) + gr * .045); p.setXYZ(v, c.x + (p.getX(v) - c.x) * w, c.y + (p.getY(v) - c.y) * w, c.z + (p.getZ(v) - c.z) * w); const L = clamp(.5 + gr * .38 + (1 - t) * -.08 + fl * .2); o.copy(A).lerp(B, smooth(0, .55, L)).lerp(D, smooth(.55, 1, L)); K.push(o.r, o.g, o.b); } }
+    g.computeVertexNormals(); k.add(g, '#6b4430', { m: 'paint' }); const z = k.list.at(-1); z.attributes.color.array.set(K.slice(0, z.attributes.color.array.length)); return z;
+  }
   // ต้นพุ่ม: โดมใบหลายขนาดเกาะกันเป็นทรงกว้าง มีร่องเงาลึกระหว่างพุ่ม
   treeGeo(seed, blobs, trunkH, pal, o = {}) {
-    const k = new Kit(), r = rng(seed); this.trunk(k, trunkH + .5, o.tr || .3); const y0 = Math.min(...blobs.map((b) => b[1])), y1 = Math.max(...blobs.map((b) => b[1]));
-    blobs.forEach(([x, y, z, R], bi) => { const prof = (t) => { const ph = 1.571 - t * 2.02, h = Math.max(0, t - .82) * .55; return [R * (Math.cos(ph) + h), R * .86 * Math.sin(ph)]; }; this.dome(k, [x, y, z], prof, Math.max(4, Math.round(R * 10)), .205, pal, (y - y0) / (y1 - y0) * .16, r, ([px, py, pz]) => blobs.some((b, q) => q !== bi && Math.hypot((px - b[0]) / b[3], (py - b[1]) / (b[3] * .86), (pz - b[2]) / b[3]) < .8 && py > b[1] - b[3] * .3), ([px, py, pz]) => Math.min(.5, blobs.reduce((v, b, q) => { if (q === bi || b[1] < y + .1) return v; const h = Math.hypot(px - b[0], pz - b[2]) / b[3], dy = b[1] - py; return v + (h < 1.08 && dy > -.1 ? .34 * clamp(1.15 - dy / (b[3] * 2)) * smooth(1.08, .7, h) : 0); }, 0))); });
+    const k = new Kit(), r = rng(seed); if (o.limbs) { const [h, r0] = o.stem, top = [.06, h, -.03]; this.limb(k, [[0, -.03, 0], [0, h * .22, 0], [-.04, h * .58, .02], top], r0 * 1.05, r0 * .7, .75, seed); k.ball(r0 * .72, '#5a3a29', { p: top, m: 'paint' }); for (const L of o.limbs) this.limb(k, [[top[0], h - .1, top[2]], ...L.pts], L.r0, L.r1, 0, seed + L.r0 * 10); } else this.trunk(k, trunkH + .5, o.tr || .3); const y0 = Math.min(...blobs.map((b) => b[1])), y1 = Math.max(...blobs.map((b) => b[1])), lw = o.lw || .205;
+    // กิ่งใหญ่จากยอดลำต้นออกไปหาพุ่ม (เห็นใต้ทรงร่ม)
+    blobs.forEach(([x, y, z, R, hy = 1, bp], bi) => { const prof = (t) => { const ph = 1.571 - t * 2.02, h = Math.max(0, t - .82) * .55; return [R * (Math.cos(ph) + h), R * .86 * hy * Math.sin(ph)]; }; this.dome(k, [x, y, z], prof, Math.max(4, Math.round(R * hy * 10)), lw, bp || pal, (y - y0) / (y1 - y0 || 1) * .16, r, ([px, py, pz]) => blobs.some((b, q) => q !== bi && Math.hypot((px - b[0]) / b[3], (py - b[1]) / (b[3] * .86 * (b[4] || 1)), (pz - b[2]) / b[3]) < .8 && py > b[1] - b[3] * .3 * (b[4] || 1)), ([px, py, pz]) => Math.min(.5, blobs.reduce((v, b, q) => { if (q === bi || b[1] < y + .1) return v; const h = Math.hypot(px - b[0], pz - b[2]) / b[3], dy = b[1] - py; return v + (h < 1.08 && dy > -.1 ? .34 * clamp(1.15 - dy / (b[3] * 2)) * smooth(1.08, .7, h) : 0); }, 0))); });
     for (const [x, y, z, c] of o.fruit || []) k.ball(.13, c, { p: [x * 1.06, y - .04, z * 1.06], s: [1, .94, 1], seg: 16, c2: '#f7c070', m: 'paint' }).cyl(.014, .016, .2, '#6a4a34', { p: [x * 1.04, y + .13, z * 1.04], seg: 5 });
     return k.build();
+  }
+  // ต้นไม้ผล: พุ่มใบแบบเดียวกับต้นไม้ในป่า ทรงและสีใบตามชนิด ผลห้อยรอบพุ่มตามจำนวนที่ค้างต้น (เก็บไว้ใช้ซ้ำ)
+  // มะม่วง: ต้นสูงใหญ่ พุ่มโดมทึบสีเขียวเข้ม ใบเรียวยาว มียอดอ่อนสีน้ำตาลแดงแตกบนหัว
+  // ส้ม: ต้นเตี้ย ลำต้นสั้น พุ่มกลมเป็นลูกบอลเกือบจรดพื้น ใบเล็กเขียวเข้มมัน
+  // เงาะ: ลำต้นสูง แตกกิ่งให้เห็นใต้พุ่ม พุ่มแผ่กว้างแบนทรงร่ม ใบใหญ่สีเขียวอ่อนอมเหลือง
+  fruitGeo(f) {
+    const C0 = (this._fg ||= {}); if (C0[f]) return C0[f];
+    const ring = (n, R, y, rr, a0, j = 0, v = .1, hy = 1, bp) => Array.from({ length: n }, (_, i) => { const a = a0 + i / n * 6.283; return [Math.cos(a) * R, y + (i % 2 ? j : 0), Math.sin(a) * R, rr * (1 + (i % 3 - 1) * v), hy, bp]; });
+    // กิ่งจากง่ามลำต้นออกไปหาจุด (มุม, ระยะ, สูง) โค้งขึ้นแล้วกางออก
+    const limbs = (n, a0, R, y, h, r0, r1, j = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + i / n * 6.283 + (i % 2) * j, c = Math.cos(a), s = Math.sin(a); return { pts: [[c * R * .3, h + (y - h) * .45, s * R * .3], [c * R, y + (i % 2) * .12, s * R]], r0, r1 }; });
+    const BRONZE = ['#5e2a22', '#a24a38', '#dc9068', '#41191a'];
+    const T = {
+      mango: { blobs: [[0, 2.72, 0, .8], ...ring(5, .82, 2.28, .64, .3, .1), ...ring(7, 1.12, 1.72, .5, .75, .1), ...ring(6, .95, 1.3, .42, .2, .06), ...ring(3, .48, 3.14, .26, .5, .06, .1, 1, BRONZE)], pal: ['#163f24', '#2c6a30', '#5f9a40', '#0e2e1a'], trunk: .75, o: { lw: .15, stem: [1.0, .2], limbs: [...limbs(4, .3, .8, 2.1, 1.0, .13, .055, .3), { pts: [[0, 1.7, .05], [0, 2.5, 0]], r0: .12, r1: .06 }] }, seed: 21 },
+      orange: { blobs: [[0, 1.5, 0, .95], ...ring(5, .5, 1.02, .6, .4, .05), [0, 2.02, 0, .55]], pal: ['#123a24', '#245e34', '#4f8c44', '#0b2616'], trunk: .02, o: { lw: .145, stem: [.5, .13], limbs: limbs(3, .5, .42, 1.25, .5, .085, .04) }, seed: 23 },
+      rambutan: { blobs: [[0, 2.3, 0, .78, .85], ...ring(5, .55, 2.6, .48, .6, .1, .12, .8), ...ring(6, 1.02, 1.98, .58, .2, .14, .14, .8), ...ring(7, 1.28, 1.55, .42, .5, .1, .12, .72)], pal: ['#34581f', '#62922f', '#a8c862', '#243f17'], trunk: .9, o: { lw: .25, stem: [.95, .19], limbs: limbs(4, .3, .9, 1.8, .95, .11, .05, .3) }, seed: 22 },
+      // แอปเปิ้ล: ลำต้นตรงแตกกิ่งสี่ทาง พุ่มกลมโปร่งสูงกว่าส้ม ใบเขียวกลางๆ
+      apple: { blobs: [[0, 2.0, 0, .86], ...ring(5, .62, 1.72, .58, .3, .08), ...ring(4, .46, 2.38, .44, .9, .06)], pal: ['#1d4a26', '#2f6e34', '#6aa04a', '#102e18'], trunk: .6, o: { lw: .16, stem: [.9, .15], limbs: limbs(4, .4, .55, 1.62, .9, .1, .045, .3) }, seed: 31 },
+      // องุ่น: เถาบิดเลื้อยขึ้นเสา แตกเถาแขนงไปตามระแนง ใบแผ่เป็นแผ่นแบนบนค้าง (ค้างวาดแยกด้วยไม้)
+      grape: { blobs: [[-.55, 2.02, 0, .62, .38], [.55, 2.02, 0, .62, .38], [0, 2.04, .32, .52, .36], [0, 2.04, -.32, .52, .36], [-.98, 1.98, .1, .42, .42], [.98, 1.98, -.1, .42, .42]], pal: ['#3a6a26', '#5e9a34', '#a8cc5a', '#24461a'], trunk: .9, o: { lw: .2, stem: [1.9, .07], limbs: [{ pts: [[-.4, 1.94, .05], [-1.0, 1.96, .1]], r0: .05, r1: .028 }, { pts: [[.4, 1.94, -.05], [1.0, 1.96, -.1]], r0: .05, r1: .028 }, { pts: [[0, 1.95, .3], [.1, 1.97, .5]], r0: .035, r1: .02 }] }, seed: 37 },
+    }[f];
+    return (C0[f] = this.treeGeo(T.seed, T.blobs, T.trunk, T.pal, T.o));
   }
   // ต้นสน: กระโปรงใบทรงระฆังป่องซ้อนกัน ยอดแหลมมน ลำต้นหนา
   firGeo(seed, tiers, trunkH, pal) {

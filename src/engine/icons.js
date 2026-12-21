@@ -30,11 +30,20 @@ export class Studio {
   free(obj) { const live = new Set(); this.gfx.scene.traverse((m) => m.geometry && live.add(m.geometry)); release(obj); obj.traverse((m) => { if (m.geometry && !live.has(m.geometry)) m.geometry.dispose(); }); }
   async device(id, fit) { const m = makeDevice(id, fit), v = VIEW[DEVICES[id].type]; for (let i = 0; i < 5; i++) m.tick(.1, this.idle, { stage: true, camYaw: 0 }); m.g.position.set(0, DEVICES[id].type === 'drone' ? .95 : 0, 0); const b = v.slice(0, 4); b[1] += m.lift || 0; return this.shoot(m.g, b, v[4]); }
   async part(p) { if (p.slot === 'core') return this.shoot(engine(p.key), null, [.35, .25, 1]); const m = makeDevice('fueang', { ...DEFAULT_FIT.fueang, top: 'none', paint: 'steel', light: 'amber', [p.slot]: p.key }), v = PV[p.slot]; for (let i = 0; i < 5; i++) m.tick(.1, this.idle, { stage: true, camYaw: 0, night: 1 }); const b = v.slice(0, 4); if (p.key === 'jet') { b[1] += .55; b[3] = .7; } else if (p.key === 'hover') b[1] += .1; return this.shoot(m.g, b, v[4]); }
-  async all(step, sim) {
-    const o = {}, put = async (k, p) => { o[k] = await p; step?.(); };
-    for (const k in ITEMS) await put(k, this.shoot(itemMesh(k), null, k === 'egg' || k === 'sauce' ? [.2, .2, 1] : [.3, .6, 1])); for (const k in DEVICES) await put(k, this.device(k, sim ? sim.fit(k) : DEFAULT_FIT[k]));
-    for (const k of PROP_IDS) await put(k, this.shoot(k === 's:hens' ? makeHen(0).g : propMesh(k), null, k === 's:hens' ? [1, .3, .62] : [.35, .3, 1]));
-    for (const p of ['jaem', 'muek', 'toey', 'som', 'ta']) { const m = makePerson(p), s = m.g.scale.x; m.tick(.5); await put(p, this.shoot(m.g, [0, 1.12, 0, .56], [.3, .06, 1])); }
-    for (const k in BUILDS) if (BUILDS[k].dev && ['kitchen', 'coop'].includes(k)) { const m = makeDevice(BUILDS[k].dev, sim ? sim.fit(BUILDS[k].dev) : DEFAULT_FIT[BUILDS[k].dev]); m.tick(.1, this.idle, { stage: true, camYaw: 0 }); await put('b:' + k, this.shoot(m.g, k === 'coop' ? [0, 1.12, .35, 1.6] : [0, 1.2, 0, 1.55], [.55, .45, 1])); } else if (BUILDS[k].dev) o['b:' + k] = o[BUILDS[k].dev]; else if (!BUILDS[k].wild && !BUILDS[k].hide) await put('b:' + k, this.shoot(makeStructure(k, k === 'turn' ? 1 : 0, 3).g, k === 'lamp' ? [0, .9, 0, 1] : null, [.6, .7, 1])); for (const [k, d] of [['t:dig', 0], ['t:fill', 1], ['t:axe', 2], ['t:hammer', 3]]) await put('b:' + k, this.shoot(toolMesh(d), null, [.5, .6, 1])); for (const p of PARTS) if ((PV[p.slot] || p.slot === 'core') && !p.id.endsWith('.none')) await put('p:' + p.id, this.part(p)); for (const k of (this.kept || []).splice(0)) this.free(k); return o;
+  // ไอคอนทั้งหมดที่ใช้ในเกม: [ชื่อ, ฟังก์ชันถ่าย] หรือ [ชื่อ, null, ชื่อที่ใช้รูปเดียวกัน]
+  jobs(sim) {
+    const L = [], fit = (id) => sim ? sim.fit(id) : DEFAULT_FIT[id];
+    for (const k in ITEMS) L.push([k, () => this.shoot(itemMesh(k), null, k === 'egg' || k === 'sauce' ? [.2, .2, 1] : [.3, .6, 1])]); for (const k in DEVICES) L.push([k, () => this.device(k, fit(k))]);
+    for (const k of PROP_IDS) L.push([k, () => this.shoot(k === 's:hens' ? makeHen(0).g : propMesh(k), null, k === 's:hens' ? [1, .3, .62] : [.35, .3, 1])]);
+    for (const p of ['jaem', 'muek', 'toey', 'som', 'ta']) L.push([p, () => { const m = makePerson(p); m.tick(.5); return this.shoot(m.g, [0, 1.12, 0, .56], [.3, .06, 1]); }]);
+    for (const k in BUILDS) if (BUILDS[k].dev && ['kitchen', 'coop'].includes(k)) L.push(['b:' + k, () => { const m = makeDevice(BUILDS[k].dev, fit(BUILDS[k].dev)); m.tick(.1, this.idle, { stage: true, camYaw: 0 }); return this.shoot(m.g, k === 'coop' ? [0, 1.12, .35, 1.6] : [0, 1.2, 0, 1.55], [.55, .45, 1]); }]); else if (BUILDS[k].dev) L.push(['b:' + k, null, BUILDS[k].dev]); else if (!BUILDS[k].wild && !BUILDS[k].hide) L.push(['b:' + k, () => this.shoot(makeStructure(k, k === 'turn' ? 1 : 0, 3).g, k === 'lamp' ? [0, .9, 0, 1] : null, [.6, .7, 1])]);
+    for (const [k, d] of [['t:dig', 0], ['t:fill', 1], ['t:axe', 2], ['t:hammer', 3]]) L.push(['b:' + k, () => this.shoot(toolMesh(d), null, [.5, .6, 1])]); for (const p of PARTS) if ((PV[p.slot] || p.slot === 'core') && !p.id.endsWith('.none')) L.push(['p:' + p.id, () => this.part(p)]);
+    return L;
+  }
+  /* baked = ไอคอนที่ถ่ายเก็บเป็นไฟล์ไว้แล้ว (img/icons, สร้างด้วย bun run icons) ใช้ไฟล์นั้นเลย ถ่ายสดเฉพาะตัวที่ไม่มีไฟล์
+     ถ่ายสดทุกรูปตอนเปิดเกมกินหน่วยความจำถึง 1GB จน Chrome บน iPhone ปิดแท็บทิ้ง */
+  async all(step, sim, baked = {}) {
+    const o = {}; for (const [k, f, same] of this.jobs(sim)) { o[k] = same ? o[same] : baked[k] || await f(); step?.(); }
+    for (const k of (this.kept || []).splice(0)) this.free(k); return o;
   }
 }

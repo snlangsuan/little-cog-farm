@@ -15,6 +15,7 @@ import { BUILDS, FACES } from '../data/builds.js';
 import { cellAt, LIVE, levelH, liveH as LV } from '../data/terrain.js';
 import { groundAt } from './world.js';
 import { frameTalk, standing, tall, TALK } from './stage.js';
+const LINKS = new Set(['pipe', 'upipe', 'drip', 'pole']);   // ของที่เป็นเส้นเชื่อม หน้า title ซ่อนทั้งเส้น
 
 export const makeDevice = (id, fit) => { const t = DEVICES[id].type; return (t === 'bot' ? makeBot : t === 'drone' ? makeDrone : t === 'sprinkler' ? makeTower : t === 'kitchen' ? makeKitchen : makeCoop)(id, fit); };
 const FIXT = new Set(['foi', 'mo', 'kuk']);   // เครื่องที่เป็นอาคาร ตั้งตรงที่ผู้เล่นวาง
@@ -26,16 +27,17 @@ const EYE = { yaw: .28, pitch: .72 };   // มุมกล้องตั้ง�
 export class View {
   async init(canvas, q, gl) { initMaterials(); this.light = new THREE.PointLight('#ffd9a0', 0, 16, 1.4); this.light.position.set(1.4, 3.2, 7); this.gfx = await new Gfx().init(canvas, q, gl); this.world = new World(this.gfx); this.field = new Field(this.gfx, this.world); this.fx = new Fx(this.gfx); this.gfx.scene.add(this.light); this.dev = {}; this.npc = {}; this.talk = null; this.tNight = 0; this.field.fx = this.fx; this.garage = new GarageStage(this.gfx); return this; }
   bind(sim) {
-    this.sim = sim; for (const k of ['level', 'water', 'flooded', 'deck', 'owned']) LIVE[k] = (x, y) => sim[k](x, y); this.world.adopt(); this.gfx.night ??= 0; this.field.resize(); this.field.syncFinds(sim.s.found); for (const id of sim.crewIds()) this.spawn(id, true);
+    this.sim = sim; for (const k of ['level', 'water', 'flooded', 'deck', 'owned']) LIVE[k] = (x, y) => sim[k](x, y); this.world.adopt(); this.gfx.night ??= 0; this.field.resize(); this.field.syncFinds(sim.s.found, sim.s.eg?.drops); for (const id of sim.crewIds()) this.spawn(id, true);
     if (sim.s.features.orders) this.world.board.visible = true; this.world.decor(sim.s.up);
     sim.on('device', ({ id }) => this.spawn(id)).on('expand', () => { this.home(); this.beacons(); })
       .on('fx', (d) => this.effect(d)).on('ripe', ({ x, y }) => this.fx.sparkle(x, .5, -y, 6)).on('quest', () => this.beacons()).on('progress', () => this.beacons())
       .on('upgrade', () => { this.world.decor(sim.s.up); }).on('unlock', (u) => { if (u.features?.includes('orders')) { this.world.board.visible = true; this.fx.sparkle(5.5, 1.3, 2.1, 24); } })
       .on('fail', ({ id }) => { const r = sim.rt[id]; r.msgT = 1; }).on('done', ({ id }) => this.dev[id]?.m.hop()).on('fit', ({ id }) => this.refit(id)).on('built', ({ x, y }) => { this.field.syncBuilds(sim, true); this.fx.dust(x, -y); }).on('shifted', ({ x, y }) => { this.field.syncBuilds(sim, true); this.fx.dust(x, -y); }).on('razed', ({ x, y }) => { this.field.syncBuilds(sim); this.fx.dust(x, -y); });
         this.field.syncBuilds(sim);
-    sim.on('found', ({ f }) => { this.field.syncFinds(sim.s.found); this.fx.sparkle(f.x, LV(f.x, f.y) + .6, -f.y, 40); });
+    sim.on('drops', () => this.field.syncFinds(sim.s.found, sim.s.eg?.drops)).on('drop', (f) => this.fx.sparkle(f.x, LV(f.x, f.y) + .6, -f.y, 30)).on('pest', () => this.field.syncPests(sim)).on('ev', () => this.field.syncPests(sim));
+    sim.on('found', ({ f }) => { this.field.syncFinds(sim.s.found, sim.s.eg?.drops); this.fx.sparkle(f.x, LV(f.x, f.y) + .6, -f.y, 40); });
     sim.on('moved', ({ id }) => this.place(id));
-    this.world.onVis = () => { this.field.gr = 0; this.field.resize(); this.field.syncBuilds(sim, !!this.world.rise); this.field.syncFinds(sim.s.found); };
+    this.world.onVis = () => { this.field.gr = 0; this.field.resize(); this.field.syncBuilds(sim, !!this.world.rise); this.field.syncFinds(sim.s.found, sim.s.eg?.drops); this.field.syncPests(sim); };
     sim.on('land', ({ x, y }) => { this.world.reland(x, y); this.field.gr = 0; this.field.syncBuilds(sim); }).on('water', () => this.world.syncWater()).on('land', () => this.world.syncWater());
     this.beacons(); this.home(true);
   }
@@ -53,7 +55,10 @@ export class View {
   at(id) { const p = this.sim.devAt(id); return p ? [p[0], -p[1]] : [0, 0]; }
   // เปลี่ยนชิ้นส่วน: สร้างโมเดลใหม่แทนตัวเดิมตรงตำแหน่งเดิม
   refit(id) { const o = this.dev[id]; if (!o) return; const m = makeDevice(id, this.sim.fit(id)), g = o.m.g; m.g.position.copy(g.position); m.g.rotation.copy(g.rotation); m.g.userData.dev = id; this.gfx.scene.remove(g); release(g); g.traverse((q) => q.geometry?.dispose()); this.gfx.scene.add(m.g); o.m = m; if (m.pad) m.pad = null; }
-  ghost(k, r, p, ok) { const id = k ? k + r : null; if (this.gh?.id !== id) { if (this.gh) { this.gfx.scene.remove(this.gh.g); release(this.gh.g); } this.gh = null; if (k) { const D = BUILDS[k], m = D.dev ? makeDevice(D.dev, this.sim.fit(D.dev)) : makeStructure(k, r, 5); if (D.dev && FACES.includes(k)) m.g.rotation.y = -r * Math.PI / 2; const [gw, gh] = this.sim.size2(k, r); this.gh = { k, g: m.g, id, o: [(gw - 1) / 2, (gh - 1) / 2] }; this.gfx.scene.add(m.g); } } if (this.gh) { this.gh.g.visible = !!p; if (p) this.gh.g.position.set(p[0] + this.gh.o[0], (D2(this.gh.k) ? 0 : LV(...p)) + .05, -(p[1] + this.gh.o[1])); } this.field.setCursor(p, ok ? '#b8e08a' : '#e0684a'); }
+  ghost(k, r, p, ok) { const id = k ? k + r : null; if (this.gh?.id !== id) { if (this.gh) { this.gfx.scene.remove(this.gh.g); this.gh.mats.forEach((q) => q.dispose()); release(this.gh.g); } this.gh = null; if (k) { const D = BUILDS[k], m = D.dev ? makeDevice(D.dev, this.sim.fit(D.dev)) : makeStructure(k, r, 5); if (D.dev && FACES.includes(k)) m.g.rotation.y = -r * Math.PI / 2; const [gw, gh] = this.sim.size2(k, r), mats = [];
+          // เงาร่างโปร่งแสง จะได้ไม่ดูเหมือนมีของซ้ำสองชิ้นตอนย้ายหรือวาง (ของจริงยังอยู่ที่เดิมจนกว่าจะแตะวาง)
+          m.g.traverse((o) => { if (!o.material) return; o.material = [o.material].flat().map((q) => { const c = q.clone(); c.transparent = true; c.opacity = .5; c.depthWrite = false; mats.push(c); return c; }); if (o.material.length === 1) o.material = o.material[0]; o.castShadow = false; o.renderOrder = 5; });
+          this.gh = { k, g: m.g, id, mats, o: [(gw - 1) / 2, (gh - 1) / 2] }; this.gfx.scene.add(m.g); } } if (this.gh) { this.gh.g.visible = !!p; if (p) this.gh.g.position.set(p[0] + this.gh.o[0], (D2(this.gh.k) ? 0 : LV(...p)) + .05, -(p[1] + this.gh.o[1])); } this.field.setCursor(p, ok ? '#b8e08a' : '#e0684a'); }
   pos(id) { if (!this.dev[id]?.m.g.visible) return [0, 1, 0]; const g = this.dev[id].m.g.position; return [g.x, this.dev[id].m.head, g.z]; }
   beacons() { const s = this.sim, q = s.s.quest; let L = [], D = []; if (q.phase === 'active') s.goals().forEach((g, i) => { if (g.t === 'visit') { L = g.at; D = q.prog[i]; } }); this.field.setBeacons(L, D); }
   effect(d) {
@@ -83,6 +88,13 @@ export class View {
     for (const [x, y] of F.cut) { const o = this.sim.root(x, y); if (!o) continue; off(this.field.bl[o.join()]?.g); const k = this.sim.bld(...o)?.k, d = k && BUILDS[k].dev; if (d && this.dev[d]) off(this.dev[d].m.g); }
     const W = this.field.wireM; if (!W) return; const a = new THREE.Vector3(p.x + Math.sin(F.yaw) * Math.cos(F.pitch) * D, p.ty + Math.sin(F.pitch) * D + TALK.up, p.z + Math.cos(F.yaw) * Math.cos(F.pitch) * D), R = new THREE.Raycaster(), sx = Math.cos(F.yaw), sz = -Math.sin(F.yaw); W.updateMatrixWorld();
     for (let j = 0; j < 12; j++) for (const i of [-1, -.5, 0, .5, 1]) { const b = new THREE.Vector3(p.x + sx * i * .6, p.ty + j * .11, p.z + sz * i * .6).sub(a), L = b.length(); R.set(a, b.normalize()); R.far = L - .5; if (R.intersectObject(W, false).length) { off(W); for (const o of this.field.leds || []) off(o); return; } }
+  }
+  // หน้า title: ซ่อนสิ่งก่อสร้าง เครื่องจักร และสายไฟรอบที่ชาร์จกับระหว่างกล้องถึงที่ชาร์จ ให้เห็นหุ่นโล่งๆ (กดเล่นแล้ว unhide คืนทั้งหมด) เรียกทุกเฟรมเพราะสายไฟกับอาคารสร้างใหม่ได้ระหว่างอยู่หน้า title
+  clearTitle() {
+    this.unhide(); const H = this.hid = [], off = (o) => { if (o && o.visible) { o.visible = false; H.push(o); } }, seen = new Set();
+    for (let y = -9; y <= 3; y++) for (let x = -8; x <= 8; x++) { const o = this.sim.root(x, y); if (!o || seen.has(o.join())) continue; seen.add(o.join()); off(this.field.bl[o.join()]?.g); const k = this.sim.bld(...o)?.k, d = k && BUILDS[k].dev; if (d && this.dev[d]) off(this.dev[d].m.g); }
+    /* ท่อกับเสาไฟซ่อนทั้งแผนที่ ไม่งั้นช่วงที่อยู่นอกโซนจะลอยค้างโดยไม่มีอะไรให้ต่อ */ for (const key in this.field.bl) if (LINKS.has(this.field.bl[key].k)) off(this.field.bl[key].g);
+    off(this.field.wireM); for (const o of this.field.leds || []) off(o);
   }
   unhide() { for (const o of this.hid || []) o.visible = true; this.hid = null; }
   hideNpcs() { this.unhide(); this.gfx.setShift(0, 0); for (const n in this.npc) if (this.npc[n].set) { this.npc[n].set = null; } this.talk = null; for (const n in this.npc) this.npc[n].on = false; }
@@ -129,6 +141,6 @@ export class View {
     for (const n in this.npc) { const o = this.npc[n]; o.k = damp(o.k, o.on ? 1 : 0, 4, dt); o.m.g.visible = o.k > .02; const p = NPC_AT[n], G = o.m.g; if (!o.m.g.visible) continue; const tz = p[1], dx = p[0] - G.position.x, dz = tz - G.position.z, di = Math.hypot(dx, dz); if (di > .03) { const v = Math.min(di, dt * 2.6); G.position.x += dx / di * v; G.position.z += dz / di * v; } const s0 = G.userData.s ||= G.scale.x; G.scale.setScalar(s0 * Math.max(.01, o.k)); o.wave = Math.max(0, (o.wave || 0) - dt); G.rotation.y = di > .1 ? Math.atan2(dx, dz) : g.rig.yaw; G.position.y = 0; o.m.tick(dt, this.talk === n && this.speaking, o.wave > 0); }
     this.light.intensity = damp(this.light.intensity, this.party > 0 ? 24 : this.talk && this.npc[this.talk] ? 2 + g.night * 16 : 0, 4, dt);
     if (this.party > 0) { this.party -= dt; if (Math.random() < dt * 2.4) this.fx.fireworks(Math.random() * 22 - 8, 5 + Math.random() * 3, -14 - Math.random() * 8); }
-    this.field.tick(dt, s, pulse); this.world.tick(dt, g.night); this.world.writeSign(s.farmName); this.world.tickRise(dt, this.fx); this.lamplight(s, g); this.fx.tick(dt, s, g.night, { x: g.rig.x, z: g.rig.z }); g.render();
+    this.field.tick(dt, s, pulse); this.world.tick(dt, g.night); this.world.writeSign(s.s.farm == null && s.s.quest.i === 0 && s.s.quest.phase === 'intro' ? '' : s.farmName);   /* ป้ายว่างจนกว่าเนื้อเรื่องจะให้ตั้งชื่อ */ this.world.tickRise(dt, this.fx); this.lamplight(s, g); this.fx.tick(dt, s, g.night, { x: g.rig.x, z: g.rig.z }); g.render();
   }
 }

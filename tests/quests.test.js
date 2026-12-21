@@ -60,7 +60,7 @@ test('ลูปว่างไม่ทำให้เกมค้าง', () =>
 test('ชิ้นส่วน: ได้จากร้านหรือเควสเท่านั้น ซื้อก่อนของเข้าร้านไม่ได้ ใส่แล้วมีผลจริง', () => {
   const a = new Sim(); all(a); a.startQuest(); a.s.coins = 5000; expect(a.craft('chassis.big')).toBe(false);
   const gifts = new Set(QUESTS.flatMap((q) => [...(q.unlock?.parts || []).map((p) => p + '|' + q.title), ...(q.reward?.parts || []).map((p) => p + '|' + q.title)]));
-  for (const p of PARTS) { expect([!!p.start, p.from != null, !!p.gift].filter(Boolean).length).toBe(1); if (p.gift) expect(gifts.has(p.id + '|' + p.gift)).toBe(true); if (p.from != null) { expect(p.from).toBeLessThan(QUESTS.length); expect(p.cost).toBeGreaterThan(0); } if (p.find) expect(FINDS.some((f) => f.part === p.id)).toBe(true); }
+  for (const p of PARTS) { expect([!!p.start, p.from != null, !!p.gift, !!p.after].filter(Boolean).length).toBe(1); if (p.after) expect(p.cost).toBeGreaterThan(0); if (p.gift) expect(gifts.has(p.id + '|' + p.gift)).toBe(true); if (p.from != null) { expect(p.from).toBeLessThan(QUESTS.length); expect(p.cost).toBeGreaterThan(0); } if (p.find) expect(FINDS.some((f) => f.part === p.id)).toBe(true); }
   expect(new Set(PARTS.map((p) => p.id)).size).toBe(PARTS.length); expect(a.craft('core.eco')).toBe(false);
   a.s.quest.i = 12; a.s.coins = 500; expect(a.equip('fueang', 'chassis.big')).toBe(false); expect(a.craft('chassis.big')).toBe(true); expect(a.s.coins).toBe(350); expect(a.equip('fueang', 'chassis.big')).toBe(true); expect(a.fx('fueang').climb).toBe(1);
   a.s.features.garage = true; const seen = []; a.on('parts', (d) => seen.push(...d.ids)); a.scanParts(); expect(seen).toContain('tool.disc'); expect(seen).not.toContain('chassis.big'); expect(a.s.newParts).toContain('tool.disc');
