@@ -9,7 +9,7 @@ export const isWater = (x, y) => { const r = riverRow(x); if (y === r || y === r
 const box = (x, y, a, b, c, d) => x >= a && x <= b && y >= c && y <= d;
 // แม่น้ำสายหลัก (ไม่รวมบึง): ถมปิดแล้วน้ำไม่มีทางไป
 export const isRiver = (x, y) => { const r = riverRow(x); return y === r || y === r + 1; };
-export const LMIN = -1, LMAX = 3;
+export const LMIN = -4, LMAX = 3;
 // ระดับเริ่มต้น: -1 ก้นน้ำหรือแอ่งแห้ง, 0 พื้นราบ, 1-2 เนินและผา
 export function levelOf(x, y) {
   if (isWater(x, y)) return -1;
@@ -21,8 +21,9 @@ export function levelOf(x, y) {
 }
 // ภูมิประเทศตอนนี้ ให้ฝั่งภาพอ่าน ก่อนเปิดเซฟคือค่าเริ่มต้น หลังเปิดเซฟ view จะผูกกับ sim
 export const LIVE = { owned: () => true, level: levelOf, water: isWater, flooded: () => false, deck: (x, y) => (isWater(x, y) ? 0 : levelOf(x, y)) };
-export const PIT = -.82;
-export const liveH = (x, y) => { const d = LIVE.deck(x, y); return d < 0 ? PIT : d * LH; };
+export const PIT = -.82, PITH = .62;   // ก้นหลุมชั้นแรก และความลึกที่เพิ่มต่อชั้น
+export const levelH = (l) => (l < 0 ? PIT + (l + 1) * PITH : l * LH);
+export const liveH = (x, y) => { const d = LIVE.deck(x, y); return levelH(d); };
 // ของประจำไร่ที่กินพื้นที่ช่อง [x, y, กว้าง, ลึก, ชื่อ]
 export const FIXED = [[-1, 0, 1, 1, 'ลังหลัก'], [-2, 3, 1, 1, 'ฐานหอน้ำ'], [-5, -1, 2, 2, 'ลานครัว'], [-7, 2, 2, 2, 'เล้าไก่'], [-9, -5, 3, 5, 'โรงเก็บของ'], [5, -2, 2, 1, 'กระดานงาน'], [-3, -4, 1, 1, 'เสาไฟ'], [8, -4, 1, 1, 'เสาไฟ'], [-4, 5, 1, 1, 'เสาไฟ'], [-10, 2, 1, 1, 'ตู้จดหมาย'], [-13, 3, 3, 3, 'บ้าน']];
 // ของที่มีตั้งแต่เริ่มเกมใหม่ ส่วน FIXED ทั้งชุดใช้กับเซฟรุ่นก่อนที่มีบ้านและโรงเก็บของอยู่แล้ว

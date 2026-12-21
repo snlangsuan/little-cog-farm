@@ -1,4 +1,5 @@
 // ตัวรันบล็อก: generator ที่คืน "การกระทำ" ทีละอย่าง ให้ sim เอาไปใช้เวลาและลงผล
+const step = (o) => (typeof o === 'string' ? { op: o } : o);   // โดรนบินตรง ได้ { op: 'fly', to } แทนลำดับเดินทีละช่อง
 export function* exec(list, ctx, depth = 0) {
   for (const b of list) {
     switch (b.op) {
@@ -28,19 +29,27 @@ export function* exec(list, ctx, depth = 0) {
         yield { op: 'charged', b, dur: .05 }; break;
       case 'haul': case 'plug': case 'goto': {
         const L = ctx[b.op](b); if (!L) { yield { op: b.op, b }; break; }
-        for (const op of L) yield { op, b }; break;
+        for (const op of L) yield { ...step(op), b }; break;
+      }
+      // ไปแหล่งน้ำใกล้สุด ตักจนเต็มถัง แล้วกลับมาช่องเดิม หันหน้าทางเดิม
+      case 'draw': {
+        if (ctx.full()) { yield { op: 'idle', b, dur: .05 }; break; }
+        const from = ctx.pos(), L = ctx.draw(); if (!L) { yield { op: 'dry', b }; break; }
+        if (L === 'fly') { yield { op: 'fly', b }; yield { op: 'draw', b }; yield { op: 'fly', b, to: from }; break; }
+        for (const op of L) yield { op, b }; yield { op: 'draw', b };
+        for (let i = 0; i < 6; i++) { const M = ctx.back(from); if (!M) { yield { op: 'lost', b }; break; } if (!M.length) break; for (const op of M) yield { op, b }; } break;
       }
       // ไปหยิบจากที่เก็บของใกล้สุด / เอาของในตะกร้ากลับไปเก็บ
       case 'fetch': case 'store': {
         if (b.op === 'store' && ctx.empty()) { yield { op: 'nope', b, dur: .5, msg: 'ตะกร้าว่าง ไม่มีอะไรให้เก็บ' }; break; }
         const L = ctx.haul(); if (!L) { yield { op: 'haul', b }; break; }
-        for (const op of L) yield { op, b }; yield { op: b.op === 'fetch' ? 'take' : 'deliver', b }; break;
+        for (const op of L) yield { ...step(op), b }; yield { op: b.op === 'fetch' ? 'take' : 'deliver', b }; break;
       }
       // ส่งวัตถุดิบเข้าคิวของเครื่อง / ไปรับของที่เสร็จแล้ว ไม่ยืนรอ ถ้ายังไม่มีอะไรให้ทำก็ข้ามไปบล็อกถัดไป
       case 'put': case 'get': {
         const no = ctx.whyNot(b); if (no) { yield { op: 'nope', b, dur: .5, msg: no }; break; }
         const L = ctx.goto(b); if (!L) { yield { op: 'goto', b }; break; }
-        for (const op of L) yield { op, b }; yield { op: b.op === 'put' ? 'load' : 'unload', b }; break;
+        for (const op of L) yield { ...step(op), b }; yield { op: b.op === 'put' ? 'load' : 'unload', b }; break;
       }
       // เครื่องผลิตหนึ่งรอบ ของไม่พอหรือถาดเต็มก็ข้ามไป
       case 'make': {

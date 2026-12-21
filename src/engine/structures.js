@@ -1,5 +1,5 @@
 // โมเดลสิ่งก่อสร้างบนตาราง: แต่ละชิ้นปั้นจากแผ่นไม้ หิน และเหล็กจริงทีละชิ้น สีและมุมต่างกันเล็กน้อยเหมือนงานช่าง
-import { THREE, Kit, M, C, rng, roundShape } from './kit.js';
+import { THREE, Kit, M, C, rng, roundShape, fertSack } from './kit.js';
 import { MARKS, FACES } from '../data/builds.js';
 const G = THREE.Group, PI = Math.PI, DK = '#4a555f', MD = '#8794a0', ST = '#c2ccd4', WD = '#bd9568', W1 = '#d0a676', W2 = '#a57a50', W3 = '#86603e';
 const HN = '#ffbe3c', RDC = '#ea6a4c', CRM = '#f6e6c4', BR = '#d9a441', S1 = '#b9b0a0', S2 = '#cfc6b4', S3 = '#a39a8c';
@@ -62,6 +62,51 @@ const S = {
     const d = mesh(new THREE.CircleGeometry(2.5, 40).rotateX(-PI / 2), new THREE.MeshBasicNodeMaterial({ color: '#e6a0c8', transparent: true, opacity: .05, depthWrite: false }), [0, .24, 0]); d.name = 'area'; g.add(d);
     return (t, fx, x, z, n) => { m.color.set('#e6a0c8').multiplyScalar(.8 + n * 1.1); d.material.opacity = .035 + n * .07; };
   },
+  // เครื่องหมักปุ๋ย: ถังไม้นอนบนขาตั้ง หมุนคลุกเอง กองเศษผักด้านซ้าย รางปล่อยปุ๋ยลงกระสอบ
+  comp({ q, g, r }) {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) q.stone(.44, .12, .44, vary([S1, S2, S3][(i * 2 + j) % 3], r, .04), { p: [-.69 + i * .46, .04, -.69 + j * .46], seed: r() * 90, j: .12 });
+    for (const x of [-.78, .62]) { for (const z of [-1, 1]) q.rod([x, .08, -.2 + z * .46], [x, 1.0, -.2], .055, W2); q.box(.1, .1, .74, CRM, { m: 'wood', p: [x, .36, -.2], rad: .03 }).cyl(.11, .11, .13, DK, { m: 'metal', p: [x, .98, -.2], r: [0, 0, PI / 2], seg: 20 }).ball(.05, HN, { m: 'metal', p: [x + (x < 0 ? -.08 : .08), .98, -.2], seg: 12 }); } q.box(1.3, .08, .1, CRM, { m: 'wood', p: [-.08, .2, -.62], rad: .03 });
+    // คอกเศษผัก
+    for (const x of [-.86, -.28]) for (const z of [.42, .9]) q.cyl(.032, .036, .42, W2, { m: 'bark', p: [x, .26, z], seg: 10 }); for (const y of [.18, .3]) { q.box(.6, .07, .03, vary(WD, r, .05), { m: 'wood', p: [-.57, y, .9], rad: .012 }); for (const x of [-.86, -.28]) q.box(.03, .07, .48, vary(WD, r, .05), { m: 'wood', p: [x, y, .66], rad: .012 }); }
+    q.ball(.26, '#7c6038', { m: 'soil', p: [-.57, .14, .66], s: [1, .75, .8], seg: 18 }); for (let i = 0; i < 30; i++) { const a = i * 2.4, R = Math.sqrt(i / 30) * .22, y = .34 - R * .5; if (i % 3) q.leaf(.07, .16, .7, ['#a9b04c', '#8fae4a', '#c8a848', '#7f9a44'][i % 4], { c2: '#dcd07c', p: [-.57 + sin(a) * R, y, .66 + cos(a) * R * .85], r: [-.5 - r() * .7, a, r() - .5] }); else q.ball(.035 + r() * .02, ['#e88a3c', '#8a6a48', '#c9503a'][(i / 3 | 0) % 3], { m: 'paint', p: [-.57 + sin(a) * R, y + .02, .66 + cos(a) * R * .85], s: [1, .8, 1], seg: 10 }); }
+    // รางปล่อยกับกระสอบปุ๋ย
+    q.prof([[-.02, .34], [.5, .06], [.5, 0], [-.02, .22]], .3, '#b8c6ce', { m: 'metal', p: [.16, .3, .1], r: [0, -PI / 2, 0], bevel: .012, rc: .02 });
+    fertSack(q, { p: [.62, .07, .5], r: [-.1, -.15, 0], s: .62 }); fertSack(q, { p: [.46, .07, .84], r: [-.08, .3, .03], s: .6 }); for (const x of [-.02, .28]) q.box(.03, .16, .34, WD, { m: 'wood', p: [x + .03, .16, .72], rad: .012 }); for (const z of [.55, .89]) q.box(.33, .16, .03, WD, { m: 'wood', p: [.16, .16, z], rad: .012 }); q.ball(.15, '#5f4229', { m: 'soil', p: [.16, .18, .72], s: [1, .6, 1], seg: 18 });
+    for (const x of [.06, .26]) q.rod([x, .08, .52], [x, .36, .5], .022, DK);
+    q.rod([.88, 0, -.86], [.88, 1.16, -.86], .032, W2).rod([.88, 1.1, -.86], [.88, 1.1, -.58], .02, W2).rod([.88, 1.1, -.62], [.88, 1.0, -.62], .006, DK); lantern(q, .88, .84, -.62); tuft(q, -.9, -.84, r, 6); tuft(q, .9, .3, r, 5); tuft(q, -.1, .94, r, 4);
+    const w = new G(), k = new Kit(), N = 16; for (let i = 0; i < N; i++) { const a = i / N * PI * 2; for (const [x, l, R] of [[0, 1.02, .47]]) k.box(l, .06, R * 2 * sin(PI / N) + .012, vary(i % 2 ? '#c98f52' : '#b97e44', r, .05), { m: 'wood', p: [x, cos(a) * R, sin(a) * R], r: [a, 0, 0], rad: .018 }); } k.cyl(.45, .45, 1.0, '#8d5f35', { m: 'wood', r: [0, 0, PI / 2], seg: 28 }); for (const x of [-.4, 0, .4]) k.tor(.505, .026, BR, { m: 'metal', p: [x, 0, 0], r: [0, PI / 2, 0], seg: 40 }); for (const s of [-1, 1]) k.cyl(.2, .2, .05, CRM, { m: 'wood', p: [s * .52, 0, 0], r: [0, 0, PI / 2], seg: 24 }).each(6, (z, i, a) => z.ball(.024, HN, { m: 'metal', p: [s * .545, cos(a) * .14, sin(a) * .14], seg: 8 }));
+    k.box(.42, .05, .3, '#4f9aa6', { m: 'paint', p: [0, .5, 0], rad: .022 }).box(.1, .05, .05, HN, { m: 'metal', p: [0, .54, .08], rad: .016 }).cyl(.05, .05, 1.42, DK, { m: 'metal', r: [0, 0, PI / 2], seg: 14 }); w.add(k.mesh(M.solid2)); w.position.set(-.08, .98, -.2); g.add(w);
+    const h = new G(), c = new Kit().box(.05, .3, .06, DK, { m: 'metal', p: [0, .13, 0], rad: .02 }).cyl(.035, .035, .16, '#e8745e', { p: [.08, .27, 0], r: [0, 0, PI / 2], seg: 14 }).ball(.05, HN, { m: 'metal', seg: 12 }); h.add(c.mesh(M.solid2)); h.position.set(.76, .98, -.2); g.add(h);
+    let a = 0, lt = 0; return (t, fx, x, z, n, pw) => { const on = busy(pw), dt = Math.min(.1, t - lt); lt = t; a += dt * (on ? 1.5 : 0); w.rotation.x = a; h.rotation.x = a; if (Math.random() < dt * (on ? 2.6 : .5)) fx.p({ x: x - .08 + (Math.random() - .5) * .7, y: (g.position.y || 0) + (on ? 1.5 : .5), z: z + (on ? -.2 : .66), vx: (Math.random() - .5) * .1, vy: .3, vz: 0, g: .12, s: .07, l: 1.5, c: on ? '#eef4dc' : '#dfe8b8', k: 2 }); };
+  },
+  // ท่อน้ำ: r คือบิตทิศที่มีของให้ต่อ (เหนือ ขวา ใต้ ซ้าย) ข้อต่อทองเหลืองตรงกลาง วางเตี้ยๆ บนหมอนไม้
+  pipe({ q }) {
+    const D = [[0, -1], [1, 0], [0, 1], [-1, 0]], m = RR || 10, on = D.filter((_, i) => m & (1 << i)), Y = .1, C = '#4f9fb8'; if (on.length === 1) on.push([-on[0][0], -on[0][1]].map((v) => v * .4));
+    for (const [x, z] of on) { const L = Math.hypot(x, z) * .5; q.rod([0, Y, 0], [x * .5, Y, z * .5], .052, C).cyl(.066, .066, .05, BR, { m: 'metal', p: [x * .46, Y, z * .46], r: x ? [0, 0, PI / 2] : [PI / 2, 0, 0], seg: 20 }); if (L > .3) q.box(x ? .07 : .2, .06, x ? .2 : .07, W1, { m: 'wood', p: [x * .28, .03, z * .28], rad: .014 }); }
+    if (on.length === 2 && on[0][0] + on[1][0] === 0 && on[0][1] + on[1][1] === 0) q.cyl(.058, .058, .12, '#79c3d6', { m: 'metal', p: [0, Y, 0], r: on[0][0] ? [0, 0, PI / 2] : [PI / 2, 0, 0], seg: 20 }); else q.ball(.082, BR, { m: 'metal', p: [0, Y, 0], seg: 22 }).bolt([0, Y + .08, 0], '#dfe6e8', .018);
+  },
+  // ท่อฝังดิน: ร่องดินเปิดเห็นท่ออยู่ข้างใน ใช้เป็นรูปในเมนูกับตัวอย่างก่อนวาง ฝังแล้วมองไม่เห็น
+  upipe({ q, r }) {
+    q.box(.98, .05, .34, '#6b4a30', { m: 'soil', p: [0, .03, 0], rad: .02 }); for (const z of [-1, 1]) for (let i = 0; i < 5; i++) q.ball(.1 + r() * .035, vary('#8a6240', r, .06), { m: 'soil', p: [-.4 + i * .2, .06, z * .24], s: [1.15, .75, .9], seg: 14 });
+    q.rod([-.49, .1, 0], [.49, .1, 0], .058, '#4f9fb8'); for (const x of [-.4, 0, .4]) q.cyl(.074, .074, .05, BR, { m: 'metal', p: [x, .1, 0], r: [0, 0, PI / 2], seg: 20 });
+  },
+  // ปั๊มน้ำ: ฐานปูน มอเตอร์ครีบระบายความร้อน หอยโข่ง เกจ กับสายดูด
+  pump({ q, g, r }) {
+    plate(q, '#a9b6be', 1); q.cyl(.19, .19, .36, '#e8745e', { m: 'metal', p: [-.12, .3, 0], r: [0, 0, PI / 2], seg: 30, c2: '#f6a184' }); for (let i = 0; i < 6; i++) q.tor(.192, .012, '#c9523e', { m: 'metal', p: [-.25 + i * .05, .3, 0], r: [0, PI / 2, 0], seg: 30 }); q.lathe([[0, 0], [.1, 0], [.17, .03], [.19, .09], [.16, .12], [0, .12]], '#8f9aa4', { m: 'metal', p: [-.3, .3, 0], r: [0, 0, PI / 2], seg: 28 });
+    q.tor(.14, .085, '#4f9fb8', { m: 'metal', p: [.2, .3, 0], r: [0, PI / 2, 0], seg: 34 }).cyl(.15, .15, .13, '#4f9fb8', { m: 'metal', p: [.2, .3, 0], r: [0, 0, PI / 2], seg: 28 }).cyl(.07, .07, .03, BR, { m: 'metal', p: [.285, .3, 0], r: [0, 0, PI / 2], seg: 20 }); for (const z of [-1, 1]) q.tube([[.2, .3, z * .18], [.2, .2, z * .3], [.14, .12, z * .38], [0, .1, z * .47]], .046, z > 0 ? '#4f9fb8' : '#3f6f58', { m: z > 0 ? 'metal' : 'cloth', n: 20 }).cyl(.062, .062, .05, BR, { m: 'metal', p: [.0, .1, z * .46], r: [PI / 2, 0, 0], seg: 18 }); for (const x of [-.24, 0]) q.box(.07, .12, .3, DK, { m: 'metal', p: [x, .11, 0], rad: .02 });
+    q.cyl(.02, .02, .14, BR, { m: 'metal', p: [.2, .52, 0] }); gauge(q, [.2, .62, .04], .075); q.box(.16, .12, .12, '#34444e', { m: 'metal', p: [-.14, .52, 0], rad: .025 }).ball(.022, '#8be05a', { p: [-.18, .56, .065], seg: 10 }).ball(.022, '#f2b63c', { p: [-.11, .56, .065], seg: 10 });
+    const f = new G(), k = new Kit().cyl(.04, .04, .04, DK, { m: 'metal', r: [0, 0, PI / 2] }); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; k.box(.012, .12, .045, '#f3ead2', { p: [0, cos(a) * .08, sin(a) * .08], r: [a, .5, 0], rad: .005 }); } f.add(k.mesh(M.solid2)); f.position.set(-.43, .3, 0); g.add(f);
+    let a = 0, lt = 0; return (t, fx, x, z, n, pw) => { const on = pw?.pump, dt = Math.min(.1, t - lt); lt = t; a += dt * (on ? 16 : 0); f.rotation.x = a; g.children[0].position.y = on ? Math.abs(sin(t * 34)) * .006 : 0; if (on && Math.random() < dt * 7) fx.p({ x: x + .2 + (Math.random() - .5) * .2, y: (g.position.y || 0) + .5, z, vx: (Math.random() - .5) * .3, vy: .7, vz: (Math.random() - .5) * .3, g: -2, s: .03, l: .5, c: '#8fdcff' }); };
+  },
+  // บ่อน้ำ: ก่อหินวง เสาไม้คู่ หลังคากระเบื้อง รอกกับถังห้อย ข้างในเห็นน้ำ
+  well({ q, g, r }) {
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 12; i++) { const a = (i + (j % 2) * .5) / 12 * PI * 2, R = .36 - j * .006; q.stone(.2, .125, .13, vary([S1, S2, S3][(i * 5 + j * 2) % 3], r, .05), { m: 'stone', p: [sin(a) * R, .06 + j * .115, cos(a) * R], r: [0, a, 0], seed: r() * 90, j: .14 }); } q.cyl(.3, .3, .02, '#6a5a44', { m: 'soil', p: [0, .05, 0], seg: 28 }); for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; q.box(.235, .05, .15, vary('#c99a62', r, .05), { m: 'wood', p: [sin(a) * .37, .5, cos(a) * .37], r: [0, a, 0], rad: .018 }); }
+    for (const x of [-.4, .4]) q.box(.075, 1.15, .085, W2, { m: 'wood', p: [x, .86, 0], rad: .02 }).rod([x, 1.18, 0], [x * .55, 1.43, 0], .022, W2); q.rod([-.5, 1.1, 0], [.52, 1.1, 0], .035, W1).rod([.52, 1.1, 0], [.52, .98, .1], .018, DK).rod([.52, .98, .1], [.62, .98, .1], .02, '#e8745e'); for (let i = 0; i < 5; i++) q.tor(.042, .011, '#e0c48c', { m: 'straw', p: [-.06 + i * .024, 1.1, 0], r: [0, PI / 2, 0], seg: 14 }); q.rod([0, 1.08, .04], [0, .83, .04], .009, '#e0c48c');
+    q.lathe([[0, 0], [.075, 0], [.1, .15], [.085, .15], [.07, .03], [0, .03]], '#b98753', { m: 'wood', p: [0, .62, .04], c2: '#dcae74', seg: 20 }).cyl(.082, .082, .01, '#6fd0ee', { p: [0, .75, .04], seg: 20 }).tor(.094, .009, DK, { m: 'metal', p: [0, .735, .04], r: [PI / 2, 0, 0] }).tube([[-.09, .77, .04], [-.06, .84, .04], [0, .865, .04], [.06, .84, .04], [.09, .77, .04]], .007, DK, { m: 'metal' });
+    for (const t of [-1, 1]) for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) q.box(.2, .035, .17, vary('#4f9aa6', r, .05), { m: 'wood', p: [-.42 + j * .21 + (i % 2) * .03 - .015, 1.36 + i * .085, t * (.36 - i * .13)], r: [t * .58, 0, 0], rad: .014 }); q.box(1.08, .05, .09, W2, { m: 'wood', p: [0, 1.6, 0], rad: .02 });
+    tuft(q, -.38, .4, r, 5); tuft(q, .42, -.34, r, 5); q.ball(.05, '#8fae4a', { m: 'soil', p: [.3, .3, .24], s: [1.2, .5, 1], seg: 10 });
+    const w = new THREE.Mesh(new THREE.CircleGeometry(.29, 30).rotateX(-PI / 2), new THREE.MeshStandardNodeMaterial({ color: '#4db8dc', roughness: .12, emissive: '#1f6f90', emissiveIntensity: .35 })); w.position.y = .4; g.add(w); return (t) => { w.position.y = .4 + sin(t * 1.4) * .008; };
+  },
   compost({ q, r }) {
     stones(q, r);
     const N = 14; q.each(N, (k, i, a) => { for (let j = 0; j < 4; j++) { const t = j / 3 - .5, R = .315 + (1 - t * t * 4) * .045; k.box(.145, .165, .035, vary(i % 2 ? W1 : WD, r, i * 0 + .02), { p: [sin(a) * R, .16 + j * .15, cos(a) * R], r: [0, a, 0], rad: .008 }); } });
@@ -73,9 +118,11 @@ const S = {
     tuft(q, .42, .42, r, 6); tuft(q, -.43, -.4, r, 4);
     return (t, fx, x, z) => { if (Math.random() < .02) fx.p({ x, y: .8, z, vy: .3, vx: .05, g: .02, s: .05, l: 1.8, c: '#d0c8a8', k: 2 }); };
   },
-  road({ q, r }) {
+  // ทางเดินหิน: ลายเดียวกับลานจอด ตัวจริงบนพื้นวาดรวดเดียวใน field.js อันนี้ใช้เป็นรูปและตัวอย่างก่อนวาง
+  path({ q, r }) { for (let i = 0; i < 4; i++) q.box(.42 + r() * .05, .09, .42 + r() * .05, ['#e6dfce', '#dcd4c2', '#eee8d8', '#e1d9c7'][i], { m: 'stone', p: [(i % 2 - .5) * .48, .02, ((i >> 1) - .5) * .48], r: [0, (r() - .5) * .16, 0], rad: .04 }); },
+  road({ q, g, r }) {
     q.box(.97, .05, .97, '#7b8894', { m: 'stone', p: [0, .015, 0], rad: .012 }); for (const x of [-1, 1]) { for (let j = 0; j < 3; j++) q.stone(.36, .07, .3, vary('#aeb9c2', r, .03), { p: [x * .235, .04, -.315 + j * .315], seed: r() * 90, j: .035 }); for (let j = 0; j < 4; j++) q.stone(.08, .11, .23, vary('#d4cab8', r, .03), { p: [x * .45, .045, -.36 + j * .24], seed: r() * 90, j: .06 }); for (let i = 0; i < 6; i++) q.box(.2, .022, .05, '#7f8d99', { p: [x * .235, .08, -.4 + i * .16], r: [0, x * .35, 0], rad: .008 }); }
-    for (let i = 0; i < 3; i++) q.box(.045, .018, .19, '#f4c048', { p: [0, .052, -.32 + i * .32], rad: .007 });
+    for (let i = 0; i < 3; i++) q.box(.045, .018, .19, '#f4c048', { p: [0, .052, -.32 + i * .32], rad: .007 }); g.rotation.y = this_r(g) * PI / 2;
   },
   turn({ q, g, r }) {
     q.box(.96, .05, .96, '#7f8c98', { m: 'metal', p: [0, .015, 0], rad: .02 }); for (const x of [-1, 1]) for (const z of [-1, 1]) q.bolt([x * .4, .05, z * .4], '#e6ecee', .036).stone(.14, .04, .14, '#a9b4bd', { p: [x * .41, .035, z * .41], j: .05 });

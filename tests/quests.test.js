@@ -5,6 +5,7 @@ import { QUESTS } from '../src/data/quests.js';
 import { PARTS } from '../src/data/parts.js';
 import { FINDS, onPlanet, levelOf, isWater, riverRow, PLOTS } from '../src/data/terrain.js';
 import { BUILDS } from '../src/data/builds.js';
+import { MACH } from '../src/data/factory.js';
 import { BLOCKS, CONDS, B, DEVICES, walk } from '../src/data/blocks.js';
 
 test('ทุกเควสผ่านได้ด้วยเฉลย และใช้เฉพาะบล็อกที่ปลดล็อคแล้ว', () => {
@@ -20,16 +21,17 @@ test('ทุกเควสผ่านได้ด้วยเฉลย แล�
         expect(sim.s.blocks).toContain(b.op);
         if (BLOCKS[b.op].dev) expect(BLOCKS[b.op].dev).toContain(DEVICES[id].type);
         if (b.c) { expect(sim.s.conds).toContain(b.c.k); expect(CONDS[b.c.k].dev).toContain(DEVICES[id].type); }
-        if (b.crop) expect(sim.s.crops).toContain(b.crop);
+        if (b.crop && b.crop !== 'any') expect(sim.s.crops).toContain(b.crop);
         if (b.r) expect(sim.s.dishes).toContain(b.r);
       });
       sim.run(id);
     }
     if (q.random) { if (sim.s.coins < sim.deedCost()) short.push([q.title, sim.s.coins]); sim.s.coins = Math.max(sim.s.coins, sim.deedCost()); expect(sim.buyRandom(() => 0).id).not.toBe('C2'); }
     for (const id of q.land || []) if (!sim.s.own.includes(id)) { if (!sim.buyLand(id)) short.push([q.title, id, sim.s.coins]); if (!sim.s.own.includes(id)) { sim.s.coins += 1000; expect(sim.buyLand(id)).toBe(true); sim.s.coins = 0; } }
-    for (const [k, x, y, r] of q.build || []) { sim.s.coins = Math.max(sim.s.coins, BUILDS[k].cost); const no = sim.canBuild(k, x, y, r); expect(no).toBe(null); sim.build(k, x, y, r); } if (q.build) for (const id in devs) { sim.setProg(id, devs[id]()); sim.run(id); }
+    for (const [k, x, y, r] of q.build || []) { sim.s.coins = Math.max(sim.s.coins, BUILDS[k].cost); { const [w, h] = sim.size2(k, r); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) while (['tree', 'stump', 'sapling'].includes(sim.bld(x + i, y + j)?.k)) sim.raze(x + i, y + j); } const no = sim.canBuild(k, x, y, r); expect(no).toBe(null); sim.build(k, x, y, r); } if (q.build) for (const id in devs) { sim.setProg(id, devs[id]()); sim.run(id); }
     for (const id of q.buy || []) { sim.s.coins = Math.max(sim.s.coins, 150); expect(sim.buyBot()).toBe(id); sim.setProg(id, devs[id]()); sim.run(id); }
     for (const id of q.equip || []) { if (!sim.s.parts.includes(id)) expect(sim.craft(id)).toBe(true); expect(sim.equip('fueang', id)).toBe(true); }
+    for (const [k, x, y] of q.hand || []) { sim.s.coins = Math.max(sim.s.coins, 10); expect(sim.noTool(k, x, y)).toBe(null); sim.tool(k, x, y); }
     let t = 0, idle = 0;
     while (sim.s.quest.phase === 'active' && t < 1500) {
       sim.tick(0.05); t += 0.05;
@@ -75,7 +77,7 @@ test('สิ่งก่อสร้าง: กั้นทาง หมุน�
   expect(a.build('fence', 0, 3)).toBe(true); a.setProg('fueang', { main: [B.fwd(5)], fn: [] }); a.run('fueang'); run(6); expect(a.rt.fueang.y).toBe(2);
   expect(a.raze(0, 3)).toBe(true); expect(a.s.coins).toBe(500);
   a.build('turn', 0, 2, 1); a.setProg('fueang', { main: [B.fwd(4)], fn: [] }); a.run('fueang'); run(6); expect([a.rt.fueang.x, a.rt.fueang.y]).toEqual([2, 2]); expect(a.trace('fueang').at(-1).slice(0, 2)).toEqual([2, 2]);
-  a.build('drip', 3, 4); const c = a.cell(2, 4); c.t = 1; run(1); expect(c.wet).toBeGreaterThan(0);
+  a.build('drip', 3, 4); a.cell(3, 4).b.lg = 1; a._aux = null; const c = a.cell(2, 4); c.t = 1; run(1); expect(c.wet).toBeGreaterThan(0);
   a.raze(0, 2); a.build('chest', 1, 3); a.rt.fueang.bag = { lettuce: 2 }; a.setProg('fueang', { main: [B.fwd(3), B.deliver()], fn: [] }); a.run('fueang'); run(6); expect(a.s.stock.lettuce).toBe(2);
 });
 test('หุ่นหลายตัว: จำกัดตามขนาดไร่ ไม่ซ้อนช่อง และไม่ค้างเมื่อวิ่งชนหน้ากัน', () => {
@@ -90,7 +92,7 @@ test('ดาวทั้งดวง: กล่องทุกใบไปถึ
 });
 
 const all = (a) => { a.s.own = PLOTS.map((p) => p.id); a.s.own.forEach((i) => a.claim(i)); a.land = null; };
-const D = (sim, x, y, d) => { sim.s.stock.soil = 99; expect(d > 0 ? sim.noFill(x, y) : sim.noDig(x, y)).toBe(null); sim.shape(x, y, d); };
+const D = (sim, x, y, d) => { sim.s.stock.soil = d > 0 ? 99 : 0; expect(d > 0 ? sim.noFill(x, y) : sim.noDig(x, y)).toBe(null); sim.shape(x, y, d); };
 const go = (sim, t) => { for (let i = 0; i < t * 20; i++) sim.tick(.05); };
 test('ขุดคลองจากแม่น้ำ น้ำไหลตามและดินริมคลองชุ่มเอง', () => {
   const a = new Sim(); all(a); a.startQuest(); for (let y = riverRow(3) - 1; y >= 9; y--) D(a, 3, y, -1); go(a, 4); for (let y = 12; y >= 9; y--) expect(a.water(3, y)).toBe(true);
@@ -98,22 +100,28 @@ test('ขุดคลองจากแม่น้ำ น้ำไหลตา�
 });
 test('ถมปิดแม่น้ำ: ท้ายน้ำแห้ง ฝนตกน้ำท่วม พืชจม แล้วลดเมื่อขุดเปิดทางใหม่', () => {
   const a = new Sim(); all(a); a.startQuest(); const r = riverRow(8); D(a, 8, r, 1); expect(a.blocked).toBe(false); D(a, 8, r + 1, 1); expect(a.blocked).toBe(true);
-  go(a, 25); expect(a.water(18, riverRow(18))).toBe(false); expect(a.water(0, 13)).toBe(true); expect(a.flood.length).toBe(0);
+  go(a, 10); expect(a.flood.length).toBe(0); go(a, 20); expect(a.water(18, riverRow(18))).toBe(false); expect(a.water(0, 13)).toBe(true); expect(a.flood.length).toBeGreaterThan(10); go(a, 60); expect(a.flood.length).toBeLessThanOrEqual(61);
   const c = a.cell(6, 10); c.t = 1; c.c = 'corn'; a.s.features.rain = true; a.s.rain = 45; go(a, 40); expect(a.flood.length).toBeGreaterThan(60); expect(c.c).toBe(null); expect(a.block('fueang', 6, 9, 6, 10)).toBe('น้ำท่วมอยู่');
   a.shape(8, r, -1); go(a, 2); expect(a.blocked).toBe(false); go(a, 25); expect(a.flood.length).toBe(0); expect(a.water(18, riverRow(18))).toBe(true);
   const b = new Sim(JSON.parse(a.save())); expect(b.level(8, r + 1)).toBe(0); expect(b.water(8, r)).toBe(true);
+});
+test('ขุดลึกได้ 4 ชั้น ดินเข้าออกเท่ากัน ถมขึ้นทีละชั้น บ่อน้ำฝนถมแล้วไม่ล้น', () => {
+  const a = new Sim(); all(a); a.startQuest(); a.s.features.build = true; a.s.builds = ['t:dig', 't:fill']; a.s.coins = 0; a.s.stock.soil = 0; for (let i = 1; i <= 4; i++) { expect(a.tool('t:dig', 4, 5)).toBe(true); expect([a.level(4, 5), a.s.stock.soil]).toEqual([-i, i]); } expect(a.noDig(4, 5)).toContain('4 ชั้น'); go(a, 5); expect(a.water(4, 5)).toBe(false);
+  a.s.features.rain = true; a.s.rain = 12; go(a, 14); expect(a.water(4, 5)).toBe(true); expect(a.wouldBlock(4, 5)).toBe(false); const c = new Sim(JSON.parse(a.save())); expect([c.level(4, 5), c.water(4, 5)]).toEqual([-4, true]);
+  for (let i = 3; i >= 0; i--) { expect(a.tool('t:fill', 4, 5)).toBe(true); expect([a.level(4, 5), a.water(4, 5), a.s.stock.soil]).toEqual([-i || 0, i > 0, i]); } expect(a.noFill(4, 5)).toContain('ไม่มีดิน'); go(a, 30); expect(a.flood.length).toBe(0);
+  a.s.stock.soil = a.cap('soil'); expect(a.noDig(4, 5)).toContain('เต็ม'); const r = riverRow(8); expect(a.wouldBlock(8, r)).toBe(false); D(a, 8, r, 1); expect(a.wouldBlock(8, r + 1)).toBe(true); expect(a.blocked).toBe(false); expect(a.water(8, r + 1)).toBe(true);
 });
 test('คันดินกั้นน้ำท่วมได้ และฝนเติมหลุมที่ไม่ติดแม่น้ำ', () => {
   const a = new Sim(); all(a); a.startQuest(); const r = riverRow(8); for (let x = 3; x <= 7; x++) for (const y of [4, 8]) D(a, x, y, 1); for (let y = 5; y <= 7; y++) for (const x of [3, 7]) D(a, x, y, 1); D(a, 8, r, 1); D(a, 8, r + 1, 1); D(a, 13, 2, -1);
   a.s.features.rain = true; a.s.rain = 50; go(a, 45); expect(a.flooded(5, 10) || a.flooded(6, 10)).toBe(true); expect(a.flooded(5, 6)).toBe(false); expect(a.water(13, 2)).toBe(true);
 });
 test('ไม้ใช้แทนเหรียญ กล้าโตเป็นต้นไม้', () => {
-  const a = new Sim(); all(a); a.startQuest(); a.s.builds = Object.keys(BUILDS); a.s.stock.wood = 4; a.s.coins = 8; expect(a.build('ramp', 2, 2, 0)).toBe(true); expect(a.s.coins).toBe(8); a.raze(2, 2); expect(a.s.stock.wood).toBe(4); expect(a.build('sapling', 2, 2)).toBe(true); go(a, 310); expect(a.bld(2, 2).k).toBe('tree');
+  const a = new Sim(); all(a); a.startQuest(); a.s.builds = Object.keys(BUILDS); a.s.stock.wood = 4; a.s.coins = 8; expect(a.build('ramp', 2, 2, 0)).toBe(true); expect(a.s.coins).toBe(8); a.raze(2, 2); expect(a.s.stock.wood).toBe(4); expect(a.build('sapling', 2, 2)).toBe(false); a.cell(2, 2).t = 1; expect(a.build('sapling', 2, 2)).toBe(true); go(a, 310); expect(a.bld(2, 2).k).toBe('tree');
 });
 
 test('เซฟ v2 ย้ายมา v3: เควสเดิมอยู่ที่เดิม และได้ของจากเควสใหม่ที่ข้ามไป', () => {
   const old = QUESTS.filter((q) => !q.v3 && !q.v4 && !q.v5 && !q.v6), at = old.findIndex((q) => q.title === 'ทีมหุ่นไถ'), a = new Sim(), o = JSON.parse(a.save()); o.v = 2; delete o.lv; delete o.wt; o.quest = { i: at, phase: 'intro', prog: [], step: 0 };
-  const s = new Sim(o); expect(QUESTS[s.s.quest.i].title).toBe('ทีมหุ่นไถ'); for (const k of ['chop', 'dig', 'fill']) expect(s.s.blocks).toContain(k); expect(s.s.builds).toContain('t:dig'); expect(s.s.conds).toContain('ahead'); expect(s.water(0, riverRow(0))).toBe(true);
+  const s = new Sim(o); expect(QUESTS[s.s.quest.i].title).toBe('ทีมหุ่นไถ'); for (const k of ['chop', 'grub', 'ptree']) expect(s.s.blocks).toContain(k); expect(s.s.blocks).not.toContain('dig'); expect(s.s.builds).toContain('t:dig'); expect(s.s.conds).toContain('ahead'); expect(s.water(0, riverRow(0))).toBe(true);
 });
 
 test('ที่ดิน: ออกนอกเขตไม่ได้ ซื้อได้เฉพาะผืนที่ติดกัน แล้วเดินเข้าไปได้', () => {
@@ -121,13 +129,13 @@ test('ที่ดิน: ออกนอกเขตไม่ได้ ซื�
   expect(PLOTS.reduce((n, p) => n + (p.x1 - p.x0 + 1) * (p.y1 - p.y0 + 1), 0)).toBe(1404); const b = new Sim(JSON.parse(a.save())); expect(b.owned(7, 3)).toBe(true); expect(b.owned(15, 3)).toBe(false);
 });
 test('ยุ้ง: อาคาร 2x2 เพิ่มความจุ ล้นแล้วขายครึ่งราคา หุ่นหาทางไปส่งเองอ้อมสิ่งกีดขวาง', () => {
-  const a = new Sim(); a.startQuest(); a.s.builds = Object.keys(BUILDS); a.s.features.build = true; a.s.coins = 1000; a.addStock('lettuce', 50); expect(a.s.stock.lettuce).toBe(30); expect(a.s.coins).toBe(1040);
+  const a = new Sim(); a.startQuest(); a.s.builds = Object.keys(BUILDS); a.s.features.build = true; a.s.coins = 1000; a.addStock('lettuce', 50); expect(a.s.stock.lettuce).toBe(30); expect([a.s.coins > 1020, a.s.coins < 1040]).toEqual([true, true]);
   expect(a.canBuild('barn', 6, 3)).toBe('ยังไม่ใช่ที่ดินของเรา'); expect(a.build('barn', 4, 4)).toBe(true); expect(a.cap('lettuce')).toBe(70); for (const [x, y] of [[4, 4], [5, 4], [4, 5], [5, 5]]) expect(a.bname(x, y)).toBe('ยุ้งผลผลิต'); expect(a.inField(5, 5)).toBe(true); expect(a.canBuild('chest', 5, 5)).toContain('ยุ้ง');
   for (let x = 1; x <= 6; x++) a.build('fence', x, 2); a.s.blocks.push('haul', 'deliver'); const r = a.rt.fueang; r.bag = { lettuce: 5 }; a.setProg('fueang', { main: [B.haul(), B.deliver()], fn: [] }); r.x = 3; r.y = 1; a.run('fueang'); r.gen.next(); r.x = 3; r.y = 1; const L = a.haul('fueang'); expect(L).not.toBe(null);
   r.gen = null; a.stop('fueang'); r.bag = { lettuce: 5 }; r.x = 1; r.y = 4; r.dir = 0; expect(a.haul('fueang').filter((o) => o === 'fwd').length).toBe(2); expect(a.raze(5, 5)).toBe(true); expect(a.bld(4, 4)).toBe(null); expect(a.cap('lettuce')).toBe(30);
 });
 test('เซฟ v3 ย้ายมา v4: ได้ที่ดินครบ อาคารเดิมอยู่ที่เดิม', () => {
-  const a = new Sim(); for (const d of ['fueang', 'foi', 'mo', 'kuk']) a.addDevice(d); const o = JSON.parse(a.save()); o.v = 3; delete o.own; o.stock = { lettuce: 283 }; const at = QUESTS.filter((q) => !q.v4 && !q.v5 && !q.v6).findIndex((q) => q.title === 'ปีกของตา'); o.quest = { i: at, phase: 'active', prog: [2], step: 0 };
+  const a = new Sim(); for (const d of ['fueang', 'foi', 'mo', 'kuk']) a.addDevice(d); const o = JSON.parse(a.save()); o.v = 3; delete o.own; o.stock = { lettuce: 283 }; const at = QUESTS.filter((q) => !q.v4 && !q.v5 && !q.v6 && !q.v7).findIndex((q) => q.title === 'ปีกของตา'); o.quest = { i: at, phase: 'active', prog: [2], step: 0 };
   const s = new Sim(o); expect(QUESTS[s.s.quest.i].title).toBe('ปีกของตา'); expect(s.s.quest.prog).toEqual([2]); expect(s.s.own.length).toBe(25); expect(s.devAt('mo')).toEqual([-4.5, -.5, 0]); expect(s.devAt('foi')).toEqual([-2, 3, 0]); expect(s.fixedName(-8, -4)).toBe('โรงเก็บของ'); expect(s.s.features.land).toBe(true); expect(s.s.builds).toContain('barn'); expect(s.cap('lettuce')).toBe(330); const again = new Sim(JSON.parse(s.save())); expect(again.fixedName(-8, -4)).toBe('โรงเก็บของ'); expect(again.devAt('kuk')).toEqual([-6.5, 2.5, 0]);
 });
 
@@ -154,7 +162,7 @@ test('แบตหุ่น: ใช้แล้วลด หมดแล้ว�
 test('ก่อนปลดล็อคระบบไฟ หุ่นไม่ใช้แบต', () => { const a = new Sim(); a.startQuest(); a.setProg('fueang', { main: [B.fwd(3)], fn: [] }); a.run('fueang'); go(a, 4); expect(a.batt('fueang')).toBe(100); });
 
 test('โฉนด: สุ่มได้เฉพาะผืนที่ติดกันและแพงขึ้นเรื่อยๆ เลือกเองแพงกว่ามาก ผืนเควสราคาปกติ', () => {
-  const a = new Sim(); a.startQuest(); a.s.features.land = true; a.s.coins = 59; expect(a.buyRandom()).toBe(null); a.s.coins = 1e6; const seen = new Set(); while (a.s.own.length < 25) { const c = a.deedCost(), near = PLOTS.filter((p) => a.onSale(p.id)), p = a.buyRandom(); expect(near).toContain(p); expect(seen.has(p.id)).toBe(false); seen.add(p.id); expect(a.deedCost()).toBe(c + 35); } expect(a.buyRandom()).toBe(null);
+  const a = new Sim(); a.startQuest(); a.s.features.land = true; a.s.coins = 59; expect(a.buyRandom()).toBe(null); a.s.coins = 1e6; const seen = new Set(); while (a.s.own.length < 25) { const c = a.deedCost(), near = PLOTS.filter((p) => a.onSale(p.id)), p = a.buyRandom(); expect(near).toContain(p); expect(seen.has(p.id)).toBe(false); seen.add(p.id); expect(a.deedCost()).toBeGreaterThan(c + 35); for (const q of PLOTS.filter((z) => a.onSale(z.id))) expect(a.priceOf(q.id)).toBeGreaterThanOrEqual(a.deedCost() * 2); } expect(a.buyRandom()).toBe(null);
   const b = new Sim(); b.s.quest.i = QUESTS.findIndex((q) => q.title === 'ไปจนสุดทาง'); b.startQuest(); b.s.features.land = true; expect(b.questPlot()).toBe('C2'); expect(b.priceOf('C2')).toBe(60); expect(b.priceOf('B1')).toBe(500); expect(b.priceOf('D1')).toBeGreaterThan(b.deedCost() * 5);
 });
 
@@ -176,11 +184,39 @@ test('ย้ายและหมุนของที่วางแล้ว: 
   expect(a.move(3, 3, 7, 4)).toBe(false); expect([a.bname(3, 3), a.bname(4, 4), a.bld(3, 3).m.in.wheat, a.bname(8, 3)]).toEqual(['โรงโม่', 'โรงโม่', 4, 'ยุ้งผลผลิต']);
   expect(a.move(2, 8, 2, 8, 1)).toBe(true); expect([a.bname(2, 9), a.bld(3, 8)]).toEqual(['โต๊ะบรรจุ', null]); a.build('fence', 3, 8); expect(a.move(2, 8, 2, 8, 2)).toBe(false); expect(a.bname(2, 9)).toBe('โต๊ะบรรจุ');
   expect(a.move(5, 3, 5, 5, 2)).toBe(true); expect(a.spots.kitchen).toEqual([[5, 5, 2]]); a.raze(3, 8); expect([a.s.coins, a.cap('carrot')]).toEqual([coins, cap]);
-  a.cell(5, 10).b = { k: 'rock' }; expect(a.canMove(5, 10, 6, 10, 0)).toContain('รื้อ'); const b = new Sim(JSON.parse(a.save())); expect([b.bld(2, 8).r, b.bname(2, 9)]).toEqual([1, 'โต๊ะบรรจุ']); expect(b.raze(2, 9)).toBe(true); expect(b.bld(2, 8)).toBe(null);
+  a.cell(5, 10).b = { k: 'rock' }; expect(a.canMove(5, 10, 6, 10, 0)).toContain('ค้อน'); const b = new Sim(JSON.parse(a.save())); expect([b.bld(2, 8).r, b.bname(2, 9)]).toEqual([1, 'โต๊ะบรรจุ']); expect(b.raze(2, 9)).toBe(true); expect(b.bld(2, 8)).toBe(null);
 });
 test('ปลูกตามแถว: แถว 4 ขึ้นไปแครอท ไม่งั้นกะหล่ำ และเซฟเก่าที่ผ่านเควสแล้วได้เงื่อนไขนี้', () => {
   const a = new Sim(); all(a); a.startQuest(); a.s.coins = 500; a.s.crops = ['lettuce', 'carrot']; a.s.cells.forEach((c) => { c.b = null; });
   a.setProg('fueang', { main: [B.rep(6, B.rep(3, B.fwd(1), B.till(), B.ifelse({ k: 'row', ax: 'x', n: 4, cmp: 'ge' }, [B.plant('carrot')], [B.plant('lettuce')])), B.back(3), B.right(), B.fwd(1), B.left())], fn: [] }); a.run('fueang'); for (let i = 0; i < 6000 && a.rt.fueang.gen; i++) a.tick(.05);
   expect([0, 1, 2, 3, 4, 5].map((x) => [1, 2, 3].map((y) => a.cell(x, y).c?.[0]).join(''))).toEqual(['lll', 'lll', 'lll', 'ccc', 'ccc', 'ccc']);
   const i = QUESTS.findIndex((q) => q.unlock?.conds?.includes('row')), o = JSON.parse(a.save()); o.quest = { i: i + 1, phase: 'intro', prog: [], step: 0 }; o.conds = []; expect(new Sim(o).s.conds).toContain('row');
+});
+
+test('ตลาด: ขายของเดิมซ้ำราคาตกแต่ไม่ต่ำกว่าพื้น พักแล้วฟื้น ของอื่นไม่กระทบ ขายทีละชิ้นหรือรวดเดียวได้เท่ากัน', () => {
+  const mk = () => { const s = new Sim(); s.startQuest(); s.s.stock = { corn: 400, carrot: 10 }; return s; }, a = mk(), b = mk(), full = a.price('corn');
+  const q = a.quote('corn', 10); expect(a.sell('corn', 10)).toBe(q); let v = 0; for (let i = 0; i < 10; i++) v += b.sell('corn', 1); expect(v).toBe(q);
+  expect([a.price('corn') < full, a.price('carrot')]).toEqual([true, 8]); a.sell('corn', 390); expect(a.price('corn')).toBe(Math.round(full * .3));
+  for (let t = 0; t < 1500; t += .5) a.tick(.5); expect(a.price('corn')).toBe(full);
+  const old = JSON.parse(b.save()); delete old.mk; expect(new Sim(old).price('corn')).toBe(full);
+});
+
+test('เก็บกล่องไปก่อนเควสจะขอ เควสไม่ค้าง', () => {
+  for (const [i, q] of QUESTS.entries()) for (const g of q.goals.filter((z) => z.ev === 'find')) { const s = new Sim(); s.s.quest = { i, phase: 'intro', prog: [], step: 0 }; s.s.found = [g.item]; s.startQuest(); const k = q.goals.indexOf(g); expect([g.item, s.goalDone(g, k), s.goalNow(g, k)]).toEqual([g.item, true, [g.n, g.n]]); }
+});
+
+test('อะไหล่เป็นชิ้น: ตัวหนึ่งใส่แล้วอีกตัวใส่ไม่ได้ ซื้อเพิ่มหรือถอดมาได้ เซฟเก่าไม่มีใครโดนถอด', () => {
+  const a = new Sim(); all(a); a.startQuest(); a.s.quest.i = 20; a.s.coins = 5000; for (const d of ['nut', 'slak']) if (!a.s.devs[d]) a.addDevice(d);
+  expect([a.craft('chassis.big'), a.equip('fueang', 'chassis.big'), a.equip('nut', 'chassis.big')]).toEqual([true, true, false]); expect([a.partsFree('chassis.big'), a.wearers('chassis.big')]).toEqual([0, ['fueang']]);
+  expect([a.craft('chassis.big'), a.equip('nut', 'chassis.big'), a.equip('slak', 'chassis.big')]).toEqual([true, true, false]); expect(a.equip('fueang', 'chassis.wheel')).toBe(true); expect(a.equip('slak', 'chassis.big')).toBe(true); expect(a.equip('nut', 'chassis.wheel')).toBe(true);
+  // ของที่ติดตัวหุ่นมาถอดไปใส่ตัวอื่นได้ ชิ้นจากเควสซื้อเพิ่มได้หลังได้ชิ้นแรก
+  const m = a.partsFree('head.mono'); expect(a.equip('slak', 'head.panel')).toBe(true); expect(a.partsFree('head.mono')).toBe(m + 1);
+  const g = new Sim(); g.s.coins = 999; expect(g.craft('core.eco')).toBe(false); g.gain(['core.eco']); expect(g.craft('core.eco')).toBe(true); g.gain(['top.flag']); expect(g.craft('top.flag')).toBe(false);
+  const o = JSON.parse(a.save()); delete o.pc; o.parts.push('chassis.jet'); for (const d of ['fueang', 'nut', 'slak']) (o.fit[d] ||= {}).chassis = 'jet'; const b = new Sim(o); expect([b.wearers('chassis.jet').length, b.partsFree('chassis.jet'), b.partsFree('chassis.big')]).toEqual([3, 0, 1]);
+});
+
+test('ขนมปังทำที่เตาอบ ไม่ใช่ครัว เซฟเก่าที่สั่งครัวทำขนมปังเปลี่ยนเป็นโจ๊กใช้ของเท่าเดิม', () => {
+  const a = new Sim(); all(a); a.startQuest(); a.s.quest.i = 25; a.addDevice('mo'); const o = JSON.parse(a.save()); o.dishes = ['salad', 'bread']; o.stock.bread = 3; o.builds = ['kitchen']; o.devs.mo.progs[0].main = [B.forever(B.if({ k: 'qin', item: 'wheat', n: 3 }, B.cook('bread')))]; o.orders = [{ id: 'a', npc: 'jaem', line: 0, items: { bread: 2 }, coins: 9 }];
+  const b = new Sim(o); expect([b.s.dishes.includes('bread'), b.s.dishes.includes('porridge'), b.s.stock.bread, b.s.orders.length]).toEqual([false, true, 3, 0]); expect(b.s.devs.mo.progs[0].main[0].body[0].body[0].r).toBe('porridge'); b.s.seen.bread = 1; for (let i = 0; i < 80; i++) expect(Object.keys(b.makeOrder().items)).not.toContain('bread');
+  expect(MACH.kitchen.rec.some((r) => r.out === 'bread')).toBe(false); expect(MACH.oven.rec.find((r) => r.out === 'bread').in).toEqual({ flour: 2 });
 });

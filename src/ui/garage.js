@@ -1,7 +1,7 @@
 // หน้าอู่: เลือกเครื่อง เลือกหมวด ประกอบและใส่ชิ้นส่วน หมุนดูรอบตัว และประกอบหุ่นตัวใหม่
 import { el } from './editor.js';
 import { ic, coin } from './icons.js';
-import { PARTS, SLOTS, DEFAULT_FIT, partFrom, fxText, canText, fitFx } from '../data/parts.js';
+import { PARTS, SLOTS, DEFAULT_FIT, partFrom, partCost, fxText, canText, fitFx } from '../data/parts.js';
 import { DEVICES } from '../data/blocks.js';
 export class Garage {
   constructor(app) { this.app = app; this.on = false; this.slot = 'hull'; this.dirty = new Set(); }
@@ -28,10 +28,10 @@ export class Garage {
     if (s.s.features.crew && s.nextBot()) { const [n, c] = s.nextBot(), full = s.bots().length >= s.botLimit, b = el(`<button class="dev new" id="g-new" ${full || s.s.coins < c ? 'disabled' : ''}>${full ? `<b>เต็มแล้ว ${s.bots().length}/${s.botLimit}</b>เพิ่มระดับไร่เพื่อรับหุ่นอีก` : `<b>ประกอบ ${s.nameOf(n)}</b><span>${coin} ${c}</span>หุ่นไถ ${s.bots().length}/${s.botLimit}`}</button>`); b.onclick = () => { const x = s.buyBot(); if (x) { this.app.snd.play('ready'); this.select(x); } }; B.append(b); }
     const T = r.querySelector('.gslots'); T.innerHTML = ''; for (const k of this.slots()) { const b = el(`<button data-slot="${k}" class="${k === this.slot ? 'on' : ''}">${SLOTS[k].name}</button>`); b.onclick = () => { this.slot = k; this.app.snd.play('click'); this.app.view.garage.look(k); this.render(); }; T.append(b); }
     const P = r.querySelector('.gparts'); P.innerHTML = ''; for (const p of PARTS.filter((x) => x.slot === this.slot)) {
-      const own = s.s.parts.includes(p.id) || DEFAULT_FIT[id][p.slot] === p.key, sale = !own && s.open(p), on = fit[p.slot] === p.key;
+      const left = s.partsFree(p.id), own = left > 0, on = fit[p.slot] === p.key, sale = !own && !on && s.open(p), W = own || on ? [] : s.wearers(p.id);
       const pic = p.slot === 'paint' ? `<div class="sw" style="--a:${p.a};--b:${p.b}"><i></i></div>` : p.slot === 'light' ? `<div class="sw lt" style="--a:${p.a}"><i></i></div>` : I['p:' + p.id] ? `<img src="${I['p:' + p.id]}" alt="">` : '<div class="sw"></div>';
-      const b = el(`<button class="part ${on ? 'on' : ''} ${own ? '' : 'lock'} ${sale ? 'sale' : ''}" data-part="${p.id}">${pic}<b>${p.name}</b><small>${p.desc}</small>${p.fx ? `<span class="fxt">${fxText(p.fx)}</span>` : ''}<span class="act">${on ? `${ic('check')}ใส่อยู่` : own ? 'ใส่ชิ้นนี้' : sale ? `${coin}${p.cost.toLocaleString()} ไปซื้อที่ร้าน` : `${ic('lock')}${p.from != null && !p.gift ? 'ของยังไม่เข้าร้าน' : partFrom(p)}`}</span></button>`);
-      b.onclick = () => { if (on) return; if (sale) { this.close(); this.app.hud.tab = 'parts'; this.app.hud.open('shop'); return; } if (!own) { this.app.snd.play('fail'); return; } if (s.equip(id, p.id)) { this.dirty.add(id); this.app.snd.play('drop'); this.app.view.garage.show(id, s.fit(id), true); this.app.view.garage.look(p.slot); this.render(true); } }; P.append(b);
+      const b = el(`<button class="part ${on ? 'on' : ''} ${own || on ? '' : 'lock'} ${sale ? 'sale' : ''}" data-part="${p.id}">${pic}<b>${p.name}</b><small>${p.desc}</small>${p.fx ? `<span class="fxt">${fxText(p.fx)}</span>` : ''}${W.length ? `<span class="fxt by">${W.map((d) => s.nameOf(d)).join(', ')} ใส่อยู่</span>` : ''}<span class="act">${on ? `${ic('check')}ใส่อยู่` : own ? `ใส่ชิ้นนี้${left < 1e9 ? ` (ว่าง ${left})` : ''}` : sale ? `${coin}${partCost(p).toLocaleString()} ซื้อที่ร้าน` : W.length ? 'ถอดจากตัวนั้นก่อน' : `${ic('lock')}${p.from != null && !p.gift ? 'ของยังไม่เข้าร้าน' : partFrom(p)}`}</span></button>`);
+      b.onclick = () => { if (on) return; if (sale) { this.close(); this.app.hud.tab = 'parts'; this.app.hud.open('shop'); document.querySelector(`[data-buy="${p.id}"]`)?.scrollIntoView({ block: 'center' }); return; } if (!own) { this.app.snd.play('fail'); return; } if (s.equip(id, p.id)) { this.dirty.add(id); this.app.snd.play('drop'); this.app.view.garage.show(id, s.fit(id), true); this.app.view.garage.look(p.slot); this.render(true); } }; P.append(b);
     } P.scrollTop = keep ? sc : 0;
   }
   tick() { if (this.on && this.lw !== innerWidth) { this.lw = innerWidth; this.layout(); } }

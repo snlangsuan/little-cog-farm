@@ -6,7 +6,7 @@ const DAY = 300;   // เท่ากับ DAY ใน sim.js
 export const BOT_CAP = 100, BASE_STORE = 40, CHARGE = 14, CRANK = 1.1, OLD_GEN = 3.2;   // เซฟรุ่นก่อนมีเครื่องปั่นไฟเก่าในโรงเก็บของ หุ่นที่มีอยู่จะได้ไม่ไฟหมดทันที
 export const SOURCES = ['solar', 'wind', 'wheel', 'biogen'];
 // ไฟที่หุ่นใช้ต่อหนึ่งคำสั่ง
-const COST = { fwd: .35, back: .35, left: .1, right: .1, till: .6, plant: .3, water: .3, harvest: .3, chop: 1.5, dig: 1, fill: 1, seek: .8, home: 1.2, deliver: .1, take: .1, load: .1, unload: .1 };
+const COST = { fwd: .35, back: .35, left: .1, right: .1, till: .6, plant: .3, water: .3, harvest: .3, fert: .3, draw: .3, chop: 1.5, grub: 1, ptree: .3, dig: 1, fill: 1, seek: .8, fly: .8, home: 1.2, deliver: .1, take: .1, load: .1, unload: .1 };
 export const NEAR = 3.5, FAR = 6.3;   // ต่อสายถึงกันเองในระยะใกล้ ผ่านเสาไฟได้ไกลกว่า
 const gap = (a, b) => Math.hypot(Math.max(a.x - b.x - b.w + 1, b.x - a.x - a.w + 1, 0), Math.max(a.y - b.y - b.h + 1, b.y - a.y - a.h + 1, 0));
 const reach = (a, b) => (a.k === 'pole' || b.k === 'pole' ? FAR : NEAR);
@@ -39,10 +39,11 @@ export const power = {
   },
   netAt(x, y) { const o = this.root(x, y); return o && this.grid.at.get(o + '') || null; },
   // ต่อถึงแหล่งไฟแล้วหรือยัง (ก่อนมีระบบไฟ ทุกอย่างทำงานได้เลย)
-  wired(x, y) { if (!this.s.features.power) return true; const t = this.netAt(x, y); return !!t && (t.main || t.src > 0); },
-  juice(x, y) { if (!this.s.features.power) return true; const t = this.netAt(x, y); return !!t && (t.main ? this.s.pw : t.e) > 0; },
+  noElec(x, y) { const k = this.cell(x, y)?.b?.k; return !!BUILDS[k]?.free; },
+  wired(x, y) { if (!this.s.features.power || this.noElec(x, y)) return true; const t = this.netAt(x, y); return !!t && (t.main || t.src > 0); },
+  juice(x, y) { if (!this.s.features.power || this.noElec(x, y)) return true; const t = this.netAt(x, y); return !!t && (t.main ? this.s.pw : t.e) > 0; },
   pull(x, y, n) { if (!this.s.features.power) return; const t = this.netAt(x, y); if (!t || t.main) this.drain(n); else t.e = Math.max(0, t.e - n); },
-  devCell(id) { const k = { foi: 'tower', mo: 'kitchen', kuk: 'coop' }[id]; return this.spots[k]?.[0] || null; },
+  devCell(id) { const k = { foi: 'tower', mo: 'kitchen', kuk: 'coop' }[id]; return this.spots[k]?.[0]?.slice(0, 2) || null; },
   // เครื่องที่ยังไม่ได้ต่อไฟ
   loose() { const L = []; if (this.s.features.power) for (const k of NEEDS) for (const [x, y] of this.spots[k] || []) if (!this.wired(x, y)) L.push([k, x, y]); return L; },
   // ลองวางตรงนี้แล้วสายจะไปถึงอะไร ใช้ตอนพรีวิว

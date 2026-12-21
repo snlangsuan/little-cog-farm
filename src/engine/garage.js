@@ -6,7 +6,7 @@ import { makeDevice } from './view.js';
 import { DEVICES } from '../data/blocks.js';
 const PI = Math.PI;
 const CAM = { bot: [0, .72, 4.7], drone: [0, .95, 3.6], sprinkler: [0, 1.35, 6.6], kitchen: [0, 1.15, 6.6], coop: [0, 1.15, 6.6] };
-const FOCUS = { hull: [.6, 3.7, .85], core: [.58, 2.6, .2], head: [.92, 3.1, .4], chassis: [.42, 3.7, .75], tool: [.45, 3, .7], pack: [.6, 3.2, 2.6], top: [1.08, 3.1, .5], decal: [.55, 2.8, 1.3], paint: [.64, 4.2, .6], light: [.92, 3.3, .3] };
+const FOCUS = { hull: [.6, 3.7, .85], core: [.58, 2.6, .2], head: [.92, 3.1, .4], chassis: [.42, 3.7, .75], tool: [.45, 3, .7], pack: [.6, 3.2, 2.6], top: [1.08, 3.1, .5], decal: [.74, 3.9, .95], paint: [.64, 4.2, .6], light: [.92, 3.3, .3] };
 import { lampK } from './light.js';
 export class GarageStage {
   constructor(gfx) { this.gfx = gfx; this.on = false; this.yaw = this.tyaw = .6; this.y = this.ty = .9; this.d = this.td = 4; this.sh = this.tsh = 0; }

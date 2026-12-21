@@ -2,34 +2,42 @@
 const n = (d, max = 14) => ({ t: 'num', d, min: 1, max });
 export const BLOCKS = {
   // เคลื่อนที่
-  fwd: { cat: 'move', icon: 'up', label: 'เดินหน้า {n} ช่อง', p: { n: n(1, 20) }, dev: ['bot'] },
-  back: { cat: 'move', icon: 'down', label: 'ถอยหลัง {n} ช่อง', p: { n: n(1, 20) }, dev: ['bot'] },
-  left: { cat: 'move', icon: 'left', label: 'เลี้ยวซ้าย', dev: ['bot'] },
-  right: { cat: 'move', icon: 'right', label: 'เลี้ยวขวา', dev: ['bot'] },
+  fwd: { cat: 'move', icon: 'up', label: 'เดินหน้า {n} ช่อง', p: { n: n(1, 20) }, fly: 'บินหน้า {n} ช่อง', dev: ['bot', 'drone'] },
+  back: { cat: 'move', icon: 'down', label: 'ถอยหลัง {n} ช่อง', p: { n: n(1, 20) }, fly: 'บินถอยหลัง {n} ช่อง', dev: ['bot', 'drone'] },
+  left: { cat: 'move', icon: 'left', label: 'เลี้ยวซ้าย', dev: ['bot', 'drone'] },
+  right: { cat: 'move', icon: 'right', label: 'เลี้ยวขวา', dev: ['bot', 'drone'] },
   seek: { cat: 'move', icon: 'search', label: 'บินไปหา {t}', p: { t: { t: 'seek', d: 'ripe' } }, dev: ['drone'] },
   home: { cat: 'move', icon: 'home', label: 'กลับแท่นชาร์จ', dev: ['bot', 'drone'] },
-  haul: { cat: 'move', icon: 'truck', label: 'ขับไปที่เก็บของใกล้สุด', dev: ['bot'] },
-  plug: { cat: 'move', icon: 'plug', label: 'ขับไปแท่นชาร์จใกล้สุด', dev: ['bot'] },
+  haul: { cat: 'move', icon: 'truck', label: 'ขับไปที่เก็บของใกล้สุด', fly: 'บินไปที่เก็บของใกล้สุด', dev: ['bot', 'drone'] },
+  plug: { cat: 'move', icon: 'plug', label: 'ขับไปแท่นชาร์จใกล้สุด', fly: 'บินไปแท่นชาร์จใกล้สุด', dev: ['bot', 'drone'] },
   // งานฟาร์ม
   till: { cat: 'farm', icon: 'hoe', label: 'พรวนดิน', dev: ['bot'] },
   plant: { cat: 'farm', icon: 'seed', label: 'ปลูก {crop}', p: { crop: { t: 'crop', d: 'lettuce' } }, dev: ['bot', 'drone'] },
   water: { cat: 'farm', icon: 'drop', label: 'รดน้ำ', dev: ['bot', 'drone'] },
+  draw: { cat: 'farm', icon: 'bucket', label: 'ไปตักน้ำ', dev: ['bot', 'drone'] },
+  fert: { cat: 'farm', icon: 'sack', label: 'ใส่ปุ๋ย', dev: ['bot'] },
   harvest: { cat: 'farm', icon: 'basket', label: 'เก็บเกี่ยว', dev: ['bot', 'drone'] },
   deliver: { cat: 'farm', icon: 'crate', label: 'ส่งของลงลัง', dev: ['bot', 'drone'] },
   chop: { cat: 'farm', icon: 'axe', label: 'ตัดต้นไม้ข้างหน้า', dev: ['bot'] },
+  grub: { cat: 'farm', icon: 'stump', label: 'ขุดตอข้างหน้า', dev: ['bot'] },
+  ptree: { cat: 'farm', icon: 'sapling', label: 'ปลูกกล้าข้างหน้า', dev: ['bot'] },
+  // ขุดกับถมเป็นงานครั้งเดียว ย้ายไปเป็นเครื่องมือในมือผู้เล่น คงไว้ให้โปรแกรมในเซฟเก่ายังทำงาน
   dig: { cat: 'farm', icon: 'shovel', label: 'ขุดดินข้างหน้า', dev: ['bot'] },
   fill: { cat: 'farm', icon: 'mound', label: 'ถมดินข้างหน้า', dev: ['bot'] },
+  pumpon: { cat: 'farm', icon: 'pump', label: 'เปิดปั๊มน้ำ', dev: ['sprinkler'] },
+  pumpoff: { cat: 'farm', icon: 'pumpx', label: 'ปิดปั๊มน้ำ', dev: ['sprinkler'] },
+  dripon: { cat: 'farm', icon: 'drops', label: 'ปล่อยน้ำหยด', dev: ['sprinkler'] },
   spray: { cat: 'farm', icon: 'spray', label: 'พ่นน้ำ {z}', p: { z: { t: 'zone', d: 1 } }, dev: ['sprinkler'] },
   cook: { cat: 'farm', icon: 'pot', label: 'ทำอาหาร {r}', p: { r: { t: 'dish', d: 'salad' } }, dev: ['kitchen'] },
   feed: { cat: 'farm', icon: 'feed', label: 'เติมรางด้วย {crop}', p: { crop: { t: 'feed', d: 'lettuce' } }, dev: ['coop'] },
-  collect: { cat: 'farm', icon: 'egg', label: 'เก็บไข่', dev: ['coop'] },
+  collect: { cat: 'farm', icon: 'egg', label: 'กวาดไข่ลงถาด', dev: ['coop'] },
   // สายการผลิต ฝั่งหุ่น: ที่เก็บของ > ส่งเข้าคิวเครื่อง แล้วไปทำอย่างอื่นได้เลย / รับของเสร็จ > ที่เก็บของ
   // ฝั่งเครื่อง: make อยู่บนกระดานของเครื่องเอง
   make: { cat: 'make', icon: 'gearw', label: 'ผลิต {r}', p: { r: { t: 'recipe', d: 'any' } }, dev: ['mach'] },
-  fetch: { cat: 'make', icon: 'take', label: 'ไปหยิบ {item} {n} ชิ้น', p: { item: { t: 'item', d: 'wheat' }, n: n(6, 30) }, dev: ['bot'] },
-  put: { cat: 'make', icon: 'load', label: 'เอาไปส่งที่ {m}', p: { m: { t: 'mach', d: 'mill' } }, dev: ['bot'] },
-  get: { cat: 'make', icon: 'unload', label: 'ไปรับของเสร็จที่ {m}', p: { m: { t: 'mach', d: 'mill' } }, dev: ['bot'] },
-  store: { cat: 'make', icon: 'crate', label: 'เอาไปเก็บ', dev: ['bot'] },
+  fetch: { cat: 'make', icon: 'take', label: 'ไปหยิบ {item} {n} ชิ้น', p: { item: { t: 'item', d: 'wheat' }, n: n(6, 30) }, dev: ['bot', 'drone'] },
+  put: { cat: 'make', icon: 'load', label: 'เอาไปส่งที่ {m}', p: { m: { t: 'mach', d: 'mill' } }, dev: ['bot', 'drone'] },
+  get: { cat: 'make', icon: 'unload', label: 'ไปรับของเสร็จที่ {m}', p: { m: { t: 'mach', d: 'mill' } }, dev: ['bot', 'drone'] },
+  store: { cat: 'make', icon: 'crate', label: 'เอาไปเก็บ', dev: ['bot', 'drone'] },
   take: { cat: 'make', icon: 'take', label: 'หยิบ {item} {n} ชิ้น', p: { item: { t: 'item', d: 'wheat' }, n: n(6, 30) }, dev: ['bot'] },
   goto: { cat: 'make', icon: 'truck', label: 'ขับไปที่ {m}', p: { m: { t: 'mach', d: 'mill' } }, dev: ['bot'] },
   load: { cat: 'make', icon: 'load', label: 'ใส่วัตถุดิบเข้าเครื่อง', dev: ['bot'] },
@@ -46,7 +54,7 @@ export const BLOCKS = {
   call: { cat: 'fn', icon: 'star', label: 'ทำสูตรลัด' },
 };
 // ชื่อบล็อกแบบอ่านในกล่องบล็อกและหน้าต่างรางวัล
-export const blockName = (o) => { const d = BLOCKS[o]; return d.label.replace(/\{(\w+)\}/g, (_, k) => (d.p[k].t === 'num' ? d.p[k].d : d.p[k].t === 'cond' ? '...' : '')).trim() + (d.else ? ' ไม่งั้น...' : ''); };
+export const blockName = (o, air) => { const d = BLOCKS[o]; return (air && d.fly || d.label).replace(/\{(\w+)\}/g, (_, k) => (d.p[k].t === 'num' ? d.p[k].d : d.p[k].t === 'cond' ? '...' : '')).trim() + (d.else ? ' ไม่งั้น...' : ''); };
 export const CATS = { move: 'เคลื่อนที่', farm: 'งานฟาร์ม', make: 'สายการผลิต', flow: 'ควบคุม', sense: 'ตัดสินใจ', fn: 'สูตรลัด' };
 
 export const CONDS = {
@@ -54,23 +62,28 @@ export const CONDS = {
   dry: { label: 'ดินแห้ง', dev: ['bot', 'drone'] },
   empty: { label: 'แปลงว่าง', dev: ['bot', 'drone'] },
   untilled: { label: 'ดินยังไม่พรวน', dev: ['bot'] },
-  blocked: { label: 'ข้างหน้าตัน', dev: ['bot'] },
+  old: { label: 'ผักเสียแล้ว', dev: ['bot', 'drone'] },
+  fertd: { label: 'ใส่ปุ๋ยแล้ว', dev: ['bot'] },
+  blocked: { label: 'ข้างหน้าตัน', dev: ['bot', 'drone'] },
   ahead: { label: 'ข้างหน้าเป็น {a}', dev: ['bot'], p: 'a' },
   row: { label: '{ax} {rn} {cmp}', name: 'แถวที่ / ช่องที่ ...', dev: ['bot', 'drone'], p: 'row' },
-  mark: { label: 'อยู่บนป้าย {m}', dev: ['bot'], p: 'm' },
+  mark: { label: 'อยู่บนป้าย {m}', dev: ['bot', 'drone'], p: 'm' },
+  notank: { label: 'ถังน้ำหมด', dev: ['bot', 'drone'] },
   bagfull: { label: 'ตะกร้าเต็ม', dev: ['bot', 'drone'] },
   found: { label: 'เจอ {t} ในฟาร์ม', dev: ['drone'], p: 't' },
   zonedry: { label: '{z} มีดินแห้ง', dev: ['sprinkler'], p: 'z' },
+  lvl: { label: 'น้ำในหอต่ำกว่า {n}', dev: ['sprinkler'], p: 'n' },
+  dripdry: { label: 'แปลงน้ำหยดแห้ง', dev: ['sprinkler'] },
   tankempty: { label: 'น้ำหมดถัง', dev: ['sprinkler'] },
   low: { label: 'แบตต่ำกว่า {pct}', dev: ['bot', 'drone'], p: 'pct' },
-  qin: { label: 'ในคิวมี {item} ครบ {n}', dev: ['mach'], p: 'stock' },
-  qout: { label: 'ของเสร็จรอรับครบ {n}', dev: ['mach'], p: 'n' },
+  qin: { label: 'ในคิวมี {item} ครบ {n}', dev: ['mach', 'kitchen', 'coop'], p: 'stock' },
+  qout: { label: 'ของเสร็จรอรับครบ {n}', dev: ['mach', 'kitchen', 'coop'], p: 'n' },
   grid: { label: 'ไฟสำรองต่ำกว่า {pct}', dev: ['mach', 'bot', 'drone', 'sprinkler', 'kitchen', 'coop'], p: 'pct' },
   sunny: { label: 'แดดออก', dev: ['mach', 'bot', 'drone', 'sprinkler', 'kitchen', 'coop'] },
   full: { label: '{item} เต็มยุ้ง', dev: ['mach', 'bot', 'drone', 'kitchen', 'coop'], p: 'stock' },
-  stock: { label: 'ในที่เก็บมี {item} ครบ {n}', dev: ['mach', 'kitchen', 'coop', 'bot'], p: 'stock' },
-  mdone: { label: '{mc} มีของเสร็จ', dev: ['bot'], p: 'mc' },
-  mneed: { label: '{mc} ว่างงาน', dev: ['bot'], p: 'mc' },
+  stock: { label: 'ในที่เก็บมี {item} ครบ {n}', dev: ['mach', 'kitchen', 'coop', 'bot', 'drone'], p: 'stock' },
+  mdone: { label: '{mc} มีของเสร็จ', dev: ['bot', 'drone'], p: 'mc' },
+  mneed: { label: '{mc} ว่างงาน', dev: ['bot', 'drone'], p: 'mc' },
   troughempty: { label: 'รางอาหารว่าง', dev: ['coop'] },
   haseggs: { label: 'มีไข่ในรัง', dev: ['coop'] },
   rain: { label: 'ฝนตก', dev: ['bot', 'drone', 'sprinkler'] },
@@ -78,8 +91,8 @@ export const CONDS = {
 };
 // แถวนับจากแท่น A-01 ไปทางขวา ช่องนับจากแท่นลึกเข้าไปในแปลง
 export const AXES = { x: 'แถวที่', y: 'ช่องที่' }, CMPS = { ge: 'ขึ้นไป', le: 'ลงมา', eq: 'เท่านั้น' };
-export const AHEAD = { tree: 'ต้นไม้', water: 'น้ำ', pit: 'หลุม', high: 'ที่สูงกว่า', low: 'ที่ต่ำกว่า' };
-export const SEEKS = { ripe: 'ผลสุก', dry: 'ต้นที่ดินแห้ง', empty: 'แปลงว่าง' };
+export const AHEAD = { tree: 'ต้นไม้', stump: 'ตอไม้', sapling: 'กล้าไม้', plot: 'ดินพรวนแล้ว', rock: 'หิน', water: 'น้ำ', pit: 'หลุม', high: 'ที่สูงกว่า', low: 'ที่ต่ำกว่า' };
+export const SEEKS = { ripe: 'ผลสุก', dry: 'ต้นที่ดินแห้ง', empty: 'แปลงว่าง', box: 'กล่องเสบียง' };
 
 export const DEVICES = {
   fueang: { type: 'bot', name: 'A-01', role: 'หุ่นไถรุ่นแรก', home: [0, 0] },
@@ -125,14 +138,16 @@ export function countBlocks(prog) {
 export const B = {
   fwd: (n = 1) => makeBlock('fwd', { n }), back: (n = 1) => makeBlock('back', { n }),
   left: () => makeBlock('left'), right: () => makeBlock('right'), home: () => makeBlock('home'),
-  till: () => makeBlock('till'), plant: (crop) => makeBlock('plant', { crop }), water: () => makeBlock('water'),
+  till: () => makeBlock('till'), plant: (crop) => makeBlock('plant', { crop }), water: () => makeBlock('water'), draw: () => makeBlock('draw'), pumpon: () => makeBlock('pumpon'), pumpoff: () => makeBlock('pumpoff'), dripon: () => makeBlock('dripon'),
+  // เช็กถังก่อนรด ใช้กลางแถวได้เพราะตักเสร็จแล้วกลับมาช่องเดิม
+  wet: () => [B.if({ k: 'notank' }, B.draw()), B.water()],
   harvest: () => makeBlock('harvest'), deliver: () => makeBlock('deliver'), wait: (n) => makeBlock('wait', { n }),
   rep: (n, ...body) => makeBlock('rep', { n, body }), forever: (...body) => makeBlock('forever', { body }),
   until: (c, ...body) => makeBlock('until', { c, body }), if: (c, ...body) => makeBlock('if', { c, body }),
   ifelse: (c, body, els) => makeBlock('ifelse', { c, body, else: els }),
-  chop: () => makeBlock('chop'), dig: () => makeBlock('dig'), fill: () => makeBlock('fill'),
+  chop: () => makeBlock('chop'), grub: () => makeBlock('grub'), ptree: () => makeBlock('ptree'), dig: () => makeBlock('dig'), fill: () => makeBlock('fill'),
   fetch: (item, n) => makeBlock('fetch', { item, n }), put: (m) => makeBlock('put', { m }), get: (m) => makeBlock('get', { m }), make: (r = 'any') => makeBlock('make', { r }), store: () => makeBlock('store'),
   take: (item, n) => makeBlock('take', { item, n }), goto: (m) => makeBlock('goto', { m }), load: () => makeBlock('load'), unload: () => makeBlock('unload'),
   haul: () => makeBlock('haul'), plug: () => makeBlock('plug'), charge: () => makeBlock('charge'), call: () => makeBlock('call'), spray: (z) => makeBlock('spray', { z }), cook: (r) => makeBlock('cook', { r }),
-  feed: (crop) => makeBlock('feed', { crop }), collect: () => makeBlock('collect'), seek: (t) => makeBlock('seek', { t }),
+  feed: (crop) => makeBlock('feed', { crop }), fert: () => makeBlock('fert'), collect: () => makeBlock('collect'), seek: (t) => makeBlock('seek', { t }),
 };

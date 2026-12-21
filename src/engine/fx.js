@@ -12,7 +12,7 @@ export class Fx {
     this.bugs = []; for (let i = 0; i < 6; i++) { const g = new THREE.Group(), col = ['#ffb02e', '#ffffff', '#7ac0ff'][i % 3], mat = new THREE.MeshStandardNodeMaterial({ color: col, side: THREE.DoubleSide, emissive: col, emissiveIntensity: .25 }); const w = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.CircleGeometry(.09, 10), mat); m.geometry = m.geometry.clone().translate(.085 * s, .02, 0); m.rotation.x = -Math.PI / 2; const h = new THREE.Group(); h.add(m); g.add(h); return h; }); S.add(g); this.bugs.push({ g, w, a: Math.random() * 9, cx: Math.random() * 12 - 2, cz: Math.random() * -10 + 2 }); }
     this.t = 0;
   }
-  p(o) { if (this.ps.length < 950) this.ps.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: -6, s: .05, l: .6, t: 0, c: '#fff', k: 0, d: 0, ...o }); }
+  p(o) { if (!document.hidden && this.ps.length < 950) this.ps.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: -6, s: .05, l: .6, t: 0, c: '#fff', k: 0, d: 0, ...o }); }
   burst(x, y, z, n, o = {}) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = (o.v || 1) * (.4 + Math.random() * .8); this.p({ x: x + Math.cos(a) * (o.r || .1), y, z: z + Math.sin(a) * (o.r || .1), vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: (o.up ?? 1.6) * (.5 + Math.random() * .8), s: (o.s || .05) * (.6 + Math.random() * .8), l: (o.l || .6) * (.7 + Math.random() * .6), g: o.g ?? -6, k: o.k || 0, c: Array.isArray(o.c) ? o.c[(Math.random() * o.c.length) | 0] : o.c || '#fff', d: o.d || 0 }); } }
   dust(x, z) { this.burst(x, .15, z, 9, { c: ['#a5713f', '#c08a55', '#8a5a34'], s: .055, v: 1.1, up: 1.9 }); }
   splash(x, z) { this.burst(x, .7, z, 14, { c: ['#8fdcff', '#4fb4ea', '#d8f4ff'], s: .035, v: .8, up: .6, g: -8 }); }
