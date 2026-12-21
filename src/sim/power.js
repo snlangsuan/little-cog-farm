@@ -32,8 +32,9 @@ export const power = {
   // ตู้ไฟอยู่ข้างลังหลัก ของที่ใช้ไฟต้องต่อถึงวงที่มีแหล่งไฟ แต่ละวงมีไฟสำรองของตัวเอง วงหลักคือวงที่ต่อถึงตู้ไฟ
   get grid() {
     const sp = this.spots, old = this._grid; if (old?.sp === sp) return old; const N = [{ k: 'home', x: -1, y: 0, w: 1, h: 1, id: 'home' }]; for (const k of ELEC) for (const [x, y, r] of sp[k] || []) { const [w, h] = this.size2(k, r); N.push({ k, x, y, w, h, r, id: x + ',' + y, u: this.cell(x, y).b.u }); }
-    const E = [], up = N.map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i]; return i; }, wires = []; for (let i = 1; i < N.length; i++) { if (N[i].u) up[root(i)] = root(0); for (let j = 0; j < i; j++) { const d = gap(N[i], N[j]); if (d <= reach(N[i], N[j])) E.push([d + (N[i].k === 'pole' || N[j].k === 'pole' ? 0 : .4), i, j]); } }
+    const E = [], up = N.map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i]; return i; }, wires = []; for (let i = 1; i < N.length; i++) { for (let j = 0; j < i; j++) { const d = gap(N[i], N[j]); if (d <= reach(N[i], N[j])) E.push([d + (N[i].k === 'pole' || N[j].k === 'pole' ? 0 : .4), i, j]); } }
     E.sort((a, b) => a[0] - b[0]); for (const [, i, j] of E) { const a = root(i), b = root(j); if (a !== b) { up[a] = b; wires.push([N[i], N[j]]); } }
+    /* สายใต้ดินที่เดินให้ของตั้งก่อนมีระบบสายไฟ ใช้เป็นทางสุดท้าย: ถ้ามีเสาหรือของในระยะ ให้โยงสายจริงให้เห็นก่อน */ for (let i = 1; i < N.length; i++) if (N[i].u && root(i) !== root(0)) up[root(i)] = root(0);
     const M = new Map(), at = new Map(); N.forEach((n, i) => { const r = root(i); if (!M.has(r)) M.set(r, { key: n.id, main: false, nodes: [], src: 0, bat: 0, e: 0 }); const t = M.get(r); t.nodes.push(n); if (!i) t.main = true; if (SOURCES.includes(n.k)) t.src++; if (n.k === 'battery') t.bat++; at.set(n.id, t); });
     const G = this._grid = { sp, nets: [...M.values()], at, wires, main: at.get('home') }, E0 = old ? old.nets.filter((t) => !t.main).map((t) => [t.key, t.e]) : Object.entries(this.s.isl || {}); for (const [k, e] of E0) { const t = at.get(k); if (t?.main) this.s.pw += e; else if (t) t.e += e; } return G;
   },
