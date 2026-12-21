@@ -1,5 +1,5 @@
 // ฉากอู่: ห้องช่างแยกจากโลกหลัก มีแท่นหมุนโชว์เครื่องที่กำลังแต่ง
-import { THREE, Kit, M, C, damp, rng } from './kit.js';
+import { THREE, release, Kit, M, C, damp, rng } from './kit.js';
 import { pass, uniform, smoothstep, length, screenUV, vec2, saturation, positionLocal } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { makeDevice } from './view.js';
@@ -29,13 +29,13 @@ export class GarageStage {
   idle = { x: 0, y: 0, dir: 2, bag: {}, gen: null, act: null, msgT: 0 };
   // วางโมเดลอะไรก็ได้บนแท่น ปรับขนาดให้พอดีแท่นเอง
   openModel(m) {
-    if (!this.scene) this.build(); const fresh = !this.on; this.on = true; if (this.m) this.disc.remove(this.m.g); const w = new THREE.Group(); w.add(m.g); m.g.updateMatrixWorld(true); const b = new THREE.Box3(), t = new THREE.Box3(); m.g.traverseVisible((o) => { if (!o.geometry) return; if (o.isInstancedMesh) { o.computeBoundingBox(); t.copy(o.boundingBox); } else { o.geometry.computeBoundingBox(); t.copy(o.geometry.boundingBox); } if (!t.isEmpty()) b.union(t.applyMatrix4(o.matrixWorld)); });
+    if (!this.scene) this.build(); const fresh = !this.on; this.on = true; if (this.m) { this.disc.remove(this.m.g); release(this.m.g); } const w = new THREE.Group(); w.add(m.g); m.g.updateMatrixWorld(true); const b = new THREE.Box3(), t = new THREE.Box3(); m.g.traverseVisible((o) => { if (!o.geometry) return; if (o.isInstancedMesh) { o.computeBoundingBox(); t.copy(o.boundingBox); } else { o.geometry.computeBoundingBox(); t.copy(o.geometry.boundingBox); } if (!t.isEmpty()) b.union(t.applyMatrix4(o.matrixWorld)); });
     const c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()), k = Math.min(1.9 / Math.max(z.x, z.z, .01), 1.75 / Math.max(z.y, .01)); w.scale.setScalar(k); m.g.position.x -= c.x; m.g.position.z -= c.z; m.g.position.y -= b.min.y;
     this.id = null; this.m = { g: w, tick: (dt, rt) => m.tick?.(dt, rt) }; w.position.y = .115; this.disc.add(w); this.pop = 0; this.y = this.ty = .12 + z.y * k * .5; this.td = 4.3; if (fresh) { this.d = 6; this.yaw = .1; this.tyaw = .6; }
   }
   open(id, fit) { if (!this.scene) this.build(); this.on = true; this.show(id, fit); const c = CAM[DEVICES[id].type]; this.y = this.ty = c[1]; this.d = c[2] * 1.5; this.td = c[2]; this.yaw = .1; this.tyaw = .6; }
   close() { this.on = false; }
-  show(id, fit, pop) { if (this.m) this.disc.remove(this.m.g); this.id = id; this.m = makeDevice(id, fit); this.m.g.position.set(0, .115, 0); this.disc.add(this.m.g); this.pop = pop ? 0 : 1; }
+  show(id, fit, pop) { if (this.m) { this.disc.remove(this.m.g); release(this.m.g); } this.id = id; this.m = makeDevice(id, fit); this.m.g.position.set(0, .115, 0); this.disc.add(this.m.g); this.pop = pop ? 0 : 1; }
   look(slot) { const c = CAM[DEVICES[this.id].type], up = this.m.lift || 0, f = slot && DEVICES[this.id].type === 'bot' ? FOCUS[slot] : null; this.ty = (f ? f[0] + .1 : c[1]) + up * (slot === 'chassis' ? .5 : 1); this.td = f ? f[1] : c[2]; if (f) { const n = Math.round((this.tyaw - f[2]) / (PI * 2)); this.tyaw = f[2] + n * PI * 2; } }
   drag(dx) { this.tyaw -= dx * .009; }
   zoom(k) { const c = this.id ? CAM[DEVICES[this.id].type] : [0, 0, 4.6]; this.td = Math.max(1.5, Math.min(c[2] * 1.5, this.td * k)); }

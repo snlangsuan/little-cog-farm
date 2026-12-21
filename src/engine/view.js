@@ -1,5 +1,5 @@
 // เชื่อม sim กับโลก 3D: สร้างตัวละคร เล่นท่าทาง และเปลี่ยนเหตุการณ์เป็นเอฟเฟกต์
-import { THREE, initMaterials, wind, damp, lerp, M, easeOutBack } from './kit.js';
+import { THREE, release, initMaterials, wind, damp, lerp, M, easeOutBack } from './kit.js';
 import { Gfx } from './gfx.js';
 import { World } from './world.js';
 import { Field } from './field.js';
@@ -52,8 +52,8 @@ export class View {
   place(id) { if (!FIXT.has(id) || !this.dev[id]) return; const g = this.dev[id].m.g, p = this.sim.devAt(id); g.visible = !!p; if (p) { g.position.set(p[0], LV(Math.floor(p[0]), Math.floor(p[1])), -p[1]); g.rotation.y = id === 'foi' ? 0 : -p[2] * Math.PI / 2; } }
   at(id) { const p = this.sim.devAt(id); return p ? [p[0], -p[1]] : [0, 0]; }
   // เปลี่ยนชิ้นส่วน: สร้างโมเดลใหม่แทนตัวเดิมตรงตำแหน่งเดิม
-  refit(id) { const o = this.dev[id]; if (!o) return; const m = makeDevice(id, this.sim.fit(id)), g = o.m.g; m.g.position.copy(g.position); m.g.rotation.copy(g.rotation); m.g.userData.dev = id; this.gfx.scene.remove(g); g.traverse((q) => q.geometry?.dispose()); this.gfx.scene.add(m.g); o.m = m; if (m.pad) m.pad = null; }
-  ghost(k, r, p, ok) { const id = k ? k + r : null; if (this.gh?.id !== id) { if (this.gh) this.gfx.scene.remove(this.gh.g); this.gh = null; if (k) { const D = BUILDS[k], m = D.dev ? makeDevice(D.dev, this.sim.fit(D.dev)) : makeStructure(k, r, 5); if (D.dev && FACES.includes(k)) m.g.rotation.y = -r * Math.PI / 2; const [gw, gh] = this.sim.size2(k, r); this.gh = { k, g: m.g, id, o: [(gw - 1) / 2, (gh - 1) / 2] }; this.gfx.scene.add(m.g); } } if (this.gh) { this.gh.g.visible = !!p; if (p) this.gh.g.position.set(p[0] + this.gh.o[0], (D2(this.gh.k) ? 0 : LV(...p)) + .05, -(p[1] + this.gh.o[1])); } this.field.setCursor(p, ok ? '#b8e08a' : '#e0684a'); }
+  refit(id) { const o = this.dev[id]; if (!o) return; const m = makeDevice(id, this.sim.fit(id)), g = o.m.g; m.g.position.copy(g.position); m.g.rotation.copy(g.rotation); m.g.userData.dev = id; this.gfx.scene.remove(g); release(g); g.traverse((q) => q.geometry?.dispose()); this.gfx.scene.add(m.g); o.m = m; if (m.pad) m.pad = null; }
+  ghost(k, r, p, ok) { const id = k ? k + r : null; if (this.gh?.id !== id) { if (this.gh) { this.gfx.scene.remove(this.gh.g); release(this.gh.g); } this.gh = null; if (k) { const D = BUILDS[k], m = D.dev ? makeDevice(D.dev, this.sim.fit(D.dev)) : makeStructure(k, r, 5); if (D.dev && FACES.includes(k)) m.g.rotation.y = -r * Math.PI / 2; const [gw, gh] = this.sim.size2(k, r); this.gh = { k, g: m.g, id, o: [(gw - 1) / 2, (gh - 1) / 2] }; this.gfx.scene.add(m.g); } } if (this.gh) { this.gh.g.visible = !!p; if (p) this.gh.g.position.set(p[0] + this.gh.o[0], (D2(this.gh.k) ? 0 : LV(...p)) + .05, -(p[1] + this.gh.o[1])); } this.field.setCursor(p, ok ? '#b8e08a' : '#e0684a'); }
   pos(id) { if (!this.dev[id]?.m.g.visible) return [0, 1, 0]; const g = this.dev[id].m.g.position; return [g.x, this.dev[id].m.head, g.z]; }
   beacons() { const s = this.sim, q = s.s.quest; let L = [], D = []; if (q.phase === 'active') s.goals().forEach((g, i) => { if (g.t === 'visit') { L = g.at; D = q.prog[i]; } }); this.field.setBeacons(L, D); }
   effect(d) {

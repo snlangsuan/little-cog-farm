@@ -10,6 +10,8 @@ const KIND = { paint: 0, wood: 1, stone: 2, metal: 3, straw: 4, leaf: 5, soil: 6
 // สีน้ำตาลของกล่องหรือแท่งถือว่าเป็นไม้ ถ้าไม่ได้บอกไว้
 const _g = {}; function guess(col) { _c0.set(col).getHSL(_g, THREE.SRGBColorSpace); return _g.h > .04 && _g.h < .12 && _g.s > .16 && _g.s < .66 && _g.l > .2 && _g.l < .82 ? 'wood' : 'paint'; }
 const _c0 = new THREE.Color(), V = THREE.Vector3, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+// เอาโมเดลออกจากฉากแล้วต้องเรียกอันนี้ด้วย: renderer จำของที่เคยวาดไว้กับวัสดุที่ใช้ร่วมกัน ถ้าไม่บอกให้ปล่อยจะค้างในหน่วยความจำตลอด
+export const release = (o) => { o?.traverse((m) => m.dispatchEvent({ type: 'dispose' })); };
 export const C = (h) => new THREE.Color(h);
 // เกรดสีรวมของทั้งโลก: ลดความสดลงให้เป็นสีของจริงที่โดนแดด
 const _h = {}; export const tone = (c, k = .97) => { c.getHSL(_h, THREE.SRGBColorSpace); return c.setHSL(_h.h, _h.s * k, _h.l > .88 ? .88 + (_h.l - .88) * .4 : _h.l, THREE.SRGBColorSpace); };
