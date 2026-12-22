@@ -385,7 +385,7 @@ export class Sim {
         else if (this.bagCount(r) >= this.bagCap(r.id)) fail = 'ตะกร้าเต็ม กลับไปส่งของก่อน';
         else {
           const bad = this.spoiled(cell), it = at.item = bad ? 'rot' : cell.c, ex = bad ? 1 : 1 + (cell.f ? 1 : 0) + (this.aux.fert[cell.i] && Math.random() < .35 ? 1 : 0);
-          r.bag[it] = (r.bag[it] || 0) + ex; at.n = ex; if (!bad) { this.madeN(it, ex); if (this.eg && !this.inSeason(it)) this.stat('offseason', ex); if (this.evNow?.('snow')) this.stat('snowpick', ex); } cell.c = null; cell.g = 0; cell.o = 0; if (!bad) cell.f = 0; ev = 'harvest';
+          r.bag[it] = (r.bag[it] || 0) + ex; at.n = ex; if (!bad) { this.madeN(it, ex); if (this.eg && !this.inSeason(it)) this.stat('offseason', ex); if (this.evNow?.('snow')) this.stat('snowpick', ex); } cell.c = null; cell.t = 0; cell.g = 0; cell.o = 0; if (!bad) cell.f = 0; ev = 'harvest';
         } break;
       // ปุ๋ยหนึ่งถุงใส่ได้หลายช่อง r.fz คือส่วนที่เหลือในถุงที่เปิดแล้ว
       case 'fert':
