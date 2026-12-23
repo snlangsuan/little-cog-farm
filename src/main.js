@@ -156,6 +156,8 @@ class App {
   // เดินเวลาในไร่อย่างเดียว ไม่แตะภาพ ใช้ทั้งตอนเปิดดูและตอนแท็บซ่อนอยู่
   run(dt) { if (document.body.classList.contains('title') || (this.busy && !(this.sim.s.quest.i > 0 && !document.body.classList.contains('talking')))) return; let t = dt * (this.busy ? 1 : this.speed); while (t > 0) { this.sim.tick(Math.min(t, .05)); t -= .05; } }
   step(dt) {
+    // มือถือแนวนอนขึ้นหน้าให้หมุนจอ (css #turn) ระหว่างนั้นหยุดเกมไว้ทั้งหมด ไม่วาดและไม่เดินเวลา
+    if ((this.sideM ||= matchMedia('(orientation:landscape) and (max-height:520px) and (pointer:coarse)')).matches) return;
     this.dt = dt; const s = this.sim, k = this.keys, v = this.view; this.garage.tick(); if (!this.busy && !this.hud.win && !(this.garage.on || this.gallery.on) && !document.body.classList.contains('title')) { const p = 620 * dt; if (k.KeyW || k.ArrowUp) this.pan(0, p); if (k.KeyS || k.ArrowDown) this.pan(0, -p); if (k.KeyA || k.ArrowLeft) this.pan(p, 0); if (k.KeyD || k.ArrowRight) this.pan(-p, 0); if (k.KeyQ) this.rot(-260 * dt, 0); if (k.KeyE) this.rot(260 * dt, 0); }
     if (document.body.classList.contains('title')) { v.gfx.rig.tyaw = -.22 + Math.sin(performance.now() / 9000) * .22; } else this.run(dt);
     v.tick(dt); if (document.body.classList.contains('title')) v.clearTitle(); this.ed.tick(); this.hud.tick(); this.land.tick(); this.guide.tick(dt); this.snd.tick(v.gfx.rainK || 0, v.gfx.night || 0); if ((this.hc = (this.hc || 0) + 1) % 6 === 0) { this.hover(); const f = $('#fps'); if (f) f.textContent = Math.round(this.fps) + ' fps'; }
