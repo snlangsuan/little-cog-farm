@@ -64,6 +64,9 @@ export function* exec(list, ctx, depth = 0) {
       case 'fwd': case 'back':
         for (let i = 0; i < b.n; i++) yield { op: b.op, b };
         break;
+      case 'home': {   // หุ่นเดินกลับแท่นตามทางทีละช่องแบบไปตักน้ำ ไม่ลอยตรงข้ามของ (โดรนบินตามเดิม) ถ้าไม่มีทางเดินค่อยลอยกลับ
+        const walked = yield* ctx.walkHome(b); yield { op: 'home', b, ...(walked ? { dur: .1 } : {}) }; break;
+      }
       default:
         yield { op: b.op, b };
     }

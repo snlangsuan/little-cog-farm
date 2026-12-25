@@ -297,3 +297,7 @@ h1,h2,h3,h4,b{font-weight:500}[hidden]{display:none!important}
 #turn{display:none}
 @media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#turn{position:fixed;inset:0;z-index:999;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;background:var(--deep,#1c4250);color:#fff;font:500 15px/1.4 Mitr}#turn svg{width:84px;height:84px;fill:none;stroke:#ffd27a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;animation:turnme 2.4s ease-in-out infinite}#turn b{font:600 24px Mitr}#turn span{opacity:.8}body:has(#turn) #ui,body:has(#turn) canvas{visibility:hidden}}
 @keyframes turnme{0%,20%{transform:rotate(0)}50%,70%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+/* ยุ้ง: แถบช่องที่ใช้ไป อายุของสดบนโหล และบรรทัดอายุในแผงขวา */
+.shelf .slotbar{grid-column:1/-1;margin:0 0 4px;padding:8px 14px;border-radius:12px;background:#fff6df;border:3px solid #cdb995;color:var(--ink);font:500 14px Mitr}.shelf .slotbar b{font-size:17px}.shelf .slotbar span{display:block;font:400 12px Mitr;color:#8a7a5c}
+.jar .frs{position:absolute;top:8px;left:8px;padding:0 7px;border-radius:9px;background:#fff6df;border:2px solid #cdb995;color:#6d5434;font:600 11.5px/18px Mitr;text-decoration:none}.jar .frs.hot{background:#e8553a;border-color:#a83020;color:#fff}
+.pick .fr{font-size:13px;color:#f0e2c4}.pick .fr.hot{color:#ffa080;font-weight:600}

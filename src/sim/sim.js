@@ -1,6 +1,6 @@
 // สมองของเกม: สถานะฟาร์ม อุปกรณ์ เวลา เศรษฐกิจ เควส — ไม่รู้จักภาพหรือ DOM เลย จึงทดสอบเดี่ยวๆ ได้
 import { clean, FARM, BOT_LEN, FARM_LEN } from '../data/names.js';
-import { CROPS, DISHES, PRODS, FEEDS, ITEMS, FRUITS, FRUIT, STAGES, MAXW, MAXH, ZONES, SHOP, CAN, KEEP, STALL, FERT_USE, FERT_KEEP, itemName, kindOf, BASE_CAP, MIN_PRICE, BACK, soak } from '../data/items.js';
+import { CROPS, DISHES, PRODS, FEEDS, ITEMS, FRUITS, FRUIT, STAGES, MAXW, MAXH, ZONES, SHOP, CAN, KEEP, STALL, FERT_USE, FERT_KEEP, itemName, kindOf, BASE_CAP, BARN_SLOTS, SHELF, PROC, MIN_PRICE, BACK, soak } from '../data/items.js';
 import { DEVICES, countBlocks, cloneBlocks, makeBlock, walk, MAX_MACH, upgradeList, OLD_OPS } from '../data/blocks.js';
 import { QUESTS, ORDER_NPCS } from '../data/quests.js';
 import { partCost, PARTS, PART, DEFAULT_FIT, fitFx } from '../data/parts.js';
@@ -73,6 +73,8 @@ export class Sim {
     if (!S.pc) { S.pc = {}; for (const p of S.parts) if (PART[p] && !PART[p].start) S.pc[p] = Math.max(1, this.wearers(p).length - this.partsOwned(p)); }
     if (!S.pt) { S.pt = 1; for (const k in S.pc) { const p = PART[k]; if (p?.slot !== 'paint' || p.start) continue; const def = Object.keys(S.devs).filter((id) => DEFAULT_FIT[id]?.paint === p.key).length; S.pc[k] = Math.max(0, S.pc[k] + def - this.wearers(k).length); } }
     if (v0 < 6 && S.features.power) this.prewire();   // เซฟก่อนมีสายไฟ: ของเดิมมีสายใต้ดินให้แล้ว
+    // เซฟเก่าก่อนมีระบบช่องในยุ้ง: ให้ช่องพิเศษพอใส่ของที่มีอยู่แล้ว ไม่ให้ของล้นทันทีที่โหลด
+    if (!S.slotsV) { S.slotsV = 1; const over = save ? this.slotsUsed() - this.slots() : 0; if (over > 0) S.xslots = over; }
     if (!S.cw) { S.cw = 1; if (save && S.features.power) for (const [x, y] of this.spots.coop || []) if (!this.wired(x, y)) { this.cell(x, y).b.u = 1; this._spots = null; this._aux = null; } }   // เล้าจากเซฟก่อนเล้าใช้ไฟ
     this.rt = {};
     for (const [k, x, y] of [...this.machs()]) if (!MACH[k].dev) this.addMach(x, y); for (const id in this.s.devs) if (this.s.devs[id].k && !this.rt[id]) delete this.s.devs[id];   // เซฟเก่า: เครื่องที่วางไว้แล้วได้กระดานด้วย
@@ -143,8 +145,22 @@ export class Sim {
   // ที่ส่งของ: แท่นข้างลังหลัก หรือช่องที่ติดกับที่เก็บของ
   storeAt(x, y) { for (const [a, b] of NB) { const o = this.root(x + a, y + b); if (o && BUILDS[this.bld(...o).k].store) return [x + a, y + b]; } return null; }
   dropOK(id, x, y) { const h = DEVICES[id].home; return (x === h[0] && y === h[1]) || !!this.storeAt(x, y); }
-  cap(k) { const t = kindOf(k); let n = BASE_CAP[t] + (this.s.legacy ? 300 : 0); for (const b in this.spots) if (BUILDS[b].cap?.[t]) n += BUILDS[b].cap[t] * this.spots[b].length; return n; }
-  room(k) { return Math.max(0, this.cap(k) - (this.s.stock[k] || 0)); }
+  // ---------- ยุ้ง: ช่องใช้ร่วมกัน + ของสดมีอายุ ----------
+  inBarn(k) { const t = kindOf(k); return t === 'crop' || t === 'prod'; }
+  slotSize(k) { return BASE_CAP[kindOf(k)]; }
+  slots() { return BARN_SLOTS + (this.spots.barn?.length || 0) * BUILDS.barn.slots + (this.s.legacy ? 10 : 0) + (this.s.xslots || 0); }
+  slotsOf(k) { const n = this.s.stock[k] || 0; return n > 0 ? Math.ceil(n / this.slotSize(k)) : 0; }
+  slotsUsed(skip) { let n = 0; for (const k in this.s.stock) if (k !== skip && this.inBarn(k)) n += this.slotsOf(k); return n; }
+  get rotOn() { return PROC.some((k) => this.s.builds.includes(k)); }
+  clock() { return (this.s.day - 1) * DAY + this.s.time; }
+  // ล็อตของสดเรียงเก่าไปใหม่ [จำนวน, เวลาเข้ายุ้ง] ถ้าของถูกใช้หรือขายไปที่ไหนก็ตาม ตัดจากล็อตเก่าสุดก่อน ของที่เพิ่มเข้ามานับเป็นล็อตใหม่
+  lots(k) { const L = ((this.s.lots ||= {})[k] ||= []), n = this.s.stock[k] || 0; let sum = 0; for (const l of L) sum += l[0]; while (sum > n && L.length) { const d = Math.min(L[0][0], sum - n); L[0][0] -= d; sum -= d; if (!L[0][0]) L.shift(); } if (sum < n) { const t = this.clock(), z = L[L.length - 1]; if (z && t - z[1] < 20) z[0] += n - sum; else L.push([n - sum, t]); } return L; }
+  life(k) { return SHELF[k] * DAY * (this.spots.cold?.length ? 2 : 1); }
+  // เหลือเวลาก่อนล็อตเก่าสุดเน่า (วินาทีเกม) หรือ null ถ้าไม่เน่า
+  freshLeft(k) { if (!SHELF[k] || !this.rotOn || !(this.s.stock[k] > 0)) return null; const L = this.lots(k); return L.length ? this.life(k) - (this.clock() - L[0][1]) : null; }
+  rotTick() { if (!this.rotOn) return; const now = this.clock(); for (const k in SHELF) { if (!(this.s.stock[k] > 0) && !this.s.lots?.[k]?.length) continue; const L = this.lots(k), life = this.life(k); let n = 0; while (L.length && now - L[0][1] >= life) n += L.shift()[0]; if (n) { this.s.stock[k] -= n; this.addStock('rot', n); this.s.seen.rot = 1; this.emit('spoil', { item: k, n }); } } }
+  cap(k) { if (this.inBarn(k)) return (this.s.stock[k] || 0) + this.room(k); const t = kindOf(k); let n = BASE_CAP[t] + (this.s.legacy ? 300 : 0); for (const b in this.spots) if (BUILDS[b].cap?.[t]) n += BUILDS[b].cap[t] * this.spots[b].length; return n; }
+  room(k) { if (this.inBarn(k)) return Math.max(0, (this.slots() - this.slotsUsed(k)) * this.slotSize(k) - (this.s.stock[k] || 0)); return Math.max(0, this.cap(k) - (this.s.stock[k] || 0)); }
   // ทางสั้นสุดไปช่องที่ส่งของได้ คืนเป็นลำดับเดิน/เลี้ยว (null = ไปไม่ถึง)
   haul(id) { return this.route(id, (x, y) => this.dropOK(id, x, y)); }
   plug(id) { return this.route(id, (x, y) => this.plugAt(id, x, y)); }
@@ -240,7 +256,8 @@ export class Sim {
     const copy = JSON.parse(JSON.stringify(p));   // วิ่งตามชุดที่กดเริ่ม แก้กระดานระหว่างนั้นไม่กระทบ
     r.blocks = countBlocks(copy); r.ops = new Set(); walk(copy.main, (b) => r.ops.add(b.op)); if (r.ops.has('call')) walk(copy.fn, (b) => r.ops.add(b.op)); for (const [k, L] of [['fetch', ['haul', 'take']], ['put', ['goto', 'load']], ['get', ['goto', 'unload']], ['store', ['haul', 'deliver']]]) if (r.ops.has(k)) L.forEach((o) => r.ops.add(o));   // บล็อกรวมนับว่าใช้บล็อกย่อยของมันแล้ว
     r.iters = {}; r.ok = 0; r.bad = 0;
-    const ctx = { full: () => (this.s.tk[id] || 0) >= this.canCap(), pos: () => [r.x, r.y, r.dir], draw: () => (r.type === 'drone' ? 'fly' : this.route(id, (x, y) => this.wetAt(x, y))), back: (p) => this.route(id, (x, y, d) => x === p[0] && y === p[1] && d === p[2]), haul: () => this.haul(id), plug: () => this.plug(id), goto: (b) => this.goto(id, b.m, b.op, b.item), whyNot: (b) => this.whyNot(r, b), empty: () => !this.bagCount(r), busy: () => this.machOf(id).r != null, start: (o) => this.startMake(id, o), topped: () => !this.uses(id) || this.batt(id) >= 99, plugged: () => this.plugAt(id, this.rt[id].x, this.rt[id].y), fn: copy.fn, cond: (c) => this.cond(id, c), iter: (b, i) => { r.iters[b.id] = i; } };
+    const self0 = this, walkHome = function* (b) { const h = self0.home(id); if (!h || r.type === 'drone') return false; let n = 0; for (let i = 0; i < 6; i++) { if (r.x === h[0] && r.y === h[1] && r.dir === 0) return true; const M = self0.route(id, (x, y, d) => x === h[0] && y === h[1] && d === 0); if (!M || !M.length) return n > 0 && r.x === h[0] && r.y === h[1]; for (const op of M) { yield { op, b }; n++; } } return r.x === h[0] && r.y === h[1]; };
+    const ctx = { walkHome, full: () => (this.s.tk[id] || 0) >= this.canCap(), pos: () => [r.x, r.y, r.dir], draw: () => (r.type === 'drone' ? 'fly' : this.route(id, (x, y) => this.wetAt(x, y))), back: (p) => this.route(id, (x, y, d) => x === p[0] && y === p[1] && d === p[2]), haul: () => this.haul(id), plug: () => this.plug(id), goto: (b) => this.goto(id, b.m, b.op, b.item), whyNot: (b) => this.whyNot(r, b), empty: () => !this.bagCount(r), busy: () => this.machOf(id).r != null, start: (o) => this.startMake(id, o), topped: () => !this.uses(id) || this.batt(id) >= 99, plugged: () => this.plugAt(id, this.rt[id].x, this.rt[id].y), fn: copy.fn, cond: (c) => this.cond(id, c), iter: (b, i) => { r.iters[b.id] = i; } };
     const self = this;
     r.gen = (function* () {
       const h = self.home(id);
@@ -426,6 +443,7 @@ export class Sim {
   tick(dt) {
     const s = this.s;
     s.time += dt; if (s.time >= DAY) { s.time -= DAY; s.day++; this.emit('day'); }
+    if ((this._rt = (this._rt || 0) + dt) >= 3) { this._rt = 0; this.rotTick(); }
     if (s.features.rain) {
       if (s.rain > 0) { s.rain -= dt; if (s.rain <= 0) { s.rain = 0; s.nextRain = 150 + Math.random() * 180; this.emit('rain', { on: false }); } }
       else if ((s.nextRain -= dt) <= 0 && !this.evNow?.('snow')) { s.rain = 35 + Math.random() * 20; this.emit('rain', { on: true }); }
@@ -474,7 +492,7 @@ export class Sim {
   // ---------- ของและเงิน ----------
   coins(n) { this.s.coins += n; if (n > 0) this.s.earned += n; this.emit('coins', { n }); }
   // ล้นที่เก็บเมื่อไร ส่วนเกินขายส่งให้ป้าแจ่มครึ่งราคา งานที่ทำซ้ำอยู่จะได้ไม่ค้าง
-  addStock(k, n) { if (n > 0) { const ov = Math.max(0, n - this.room(k)); if (ov) { n -= ov; const v = Math.floor(this.trade(k, ov) / 2); if (v) this.coins(v); this.emit('over', { item: k, n: ov, v }); } } this.s.stock[k] = (this.s.stock[k] || 0) + n; this.s.seen[k] = 1; this.emit('stock', { item: k, n }); if (!this.hold) this.recheck(); }
+  addStock(k, n) { const fr = n > 0 && SHELF[k] && this.rotOn; if (fr) this.lots(k); if (n > 0) { const ov = Math.max(0, n - this.room(k)); if (ov) { n -= ov; const v = Math.floor(this.trade(k, ov) / 2); if (v) this.coins(v); this.emit('over', { item: k, n: ov, v }); } } this.s.stock[k] = (this.s.stock[k] || 0) + n; if (fr) this.lots(k); this.s.seen[k] = 1; this.emit('stock', { item: k, n }); if (!this.hold) this.recheck(); }
   // ราคาตลาด: ขายชนิดเดียวกันมากๆ ราคาตก พักไว้ก็ฟื้น ใบสั่งบนกระดานไม่กระทบ
   priceAt(k, g) { const e = this.s.eg, v = e?.ev?.cur, up = (1 + (e ? e.rank * RANK_PRICE : 0)) * (v?.k === 'boom' && v.items?.includes(k) ? 2 : 1) * (e?.sea && (CROPS[k] || FRUITS[k]) && !this.inSeason(k) ? OFF_PRICE : 1); return Math.max(1, Math.round(ITEMS[k].sell * up * Math.max(MIN_PRICE, 1 / (1 + g / soak(k))))); }
   price(k) { return this.priceAt(k, this.s.mk[k] || 0); }
@@ -570,7 +588,7 @@ export class Sim {
     Object.assign(c, { t: 0, wet: 0, c: null, g: 0, o: 0, f: 0, dead: null, st: 0, pz: 0 }); this._aux = null; this.land = null;
     this.emit('razed', { k: 'plot', x, y, got }); return true;
   }
-  raze(x, y) { const o = this.root(x, y); if (!o) return this.unbury(x, y) || this.razePlot(x, y); [x, y] = o; if (!this.owned(x, y)) { this.emit('warn', { msg: 'ยังไม่ใช่ที่ดินของเรา' }); return false; } const c = this.cell(x, y); if (!c?.b) return false; const d = BUILDS[c.b.k]; if (d.fixed) { this.emit('warn', { msg: `${d.name}เป็นของประจำไร่ รื้อไม่ได้` }); return false; } if (d.wild) return this.byHand(c.b.k === 'rock' ? 't:hammer' : 't:axe', x, y); const pm = c.b.p === 1 ? 'wood' : c.b.p, v = pm && d[pm] ? 0 : d.cost; if (pm && d[pm]) this.addStock(pm, d[pm]); const k = c.b.k, [w, h] = this.size2(k, c.b.r); if (MACH[k]) { this.emptyMach(k, x, y); if (c.b.id) this.dropMach(c.b.id); } for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.cell(x + i, y + j).b = null; this._spots = null; this._aux = null; if (BUILDS[k].dev) { this.stop(BUILDS[k].dev); this.emit('moved', { id: BUILDS[k].dev }); } this.s.coins += v; this.emit('coins', { n: v }); this.emit('razed', { k, x, y }); return true; }
+  raze(x, y) { const o = this.root(x, y); if (!o) return this.unbury(x, y) || this.razePlot(x, y); [x, y] = o; if (!this.owned(x, y)) { this.emit('warn', { msg: 'ยังไม่ใช่ที่ดินของเรา' }); return false; } const c = this.cell(x, y); if (!c?.b) return false; const d = BUILDS[c.b.k]; if (d.fixed) { this.emit('warn', { msg: `${d.name}เป็นของประจำไร่ รื้อไม่ได้` }); return false; } if (d.wild) { this.emit('warn', { msg: c.b.k === 'rock' ? 'หินใหญ่ใช้ค้อนทุบนะ ได้เศษหินด้วย' : `${d.name}ใช้ขวานนะ ได้ไม้ด้วย` }); return false; } /* ปุ่มรื้อใช้กับของที่สร้างเองและแปลงผักเท่านั้น ของในธรรมชาติใช้ค้อนหรือขวาน */ const pm = c.b.p === 1 ? 'wood' : c.b.p, v = pm && d[pm] ? 0 : d.cost; if (pm && d[pm]) this.addStock(pm, d[pm]); const k = c.b.k, [w, h] = this.size2(k, c.b.r); if (MACH[k]) { this.emptyMach(k, x, y); if (c.b.id) this.dropMach(c.b.id); } for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.cell(x + i, y + j).b = null; this._spots = null; this._aux = null; if (BUILDS[k].dev) { this.stop(BUILDS[k].dev); this.emit('moved', { id: BUILDS[k].dev }); } this.s.coins += v; this.emit('coins', { n: v }); this.emit('razed', { k, x, y }); return true; }
   // ย้ายหรือหันของที่วางแล้ว ฟรี ของในเครื่องและงานที่ทำค้างอยู่ไปด้วยกัน
   // ยกของออกชั่วคราวแล้วลองวางที่ใหม่ จะได้ขยับทับรอยเดิมของตัวเองได้
   lift(x, y, fn) { const b = this.cell(x, y).b, [w, h] = this.size2(b.k, b.r), L = [], K = [this._spots, this._aux, this.land]; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = this.cell(x + i, y + j); L.push([c, c.b]); c.b = null; } this._spots = this._aux = null; const no = fn(b); if (no !== undefined) { for (const [c, q] of L) c.b = q; [this._spots, this._aux, this.land] = K; } return no; }
@@ -734,7 +752,7 @@ export class Sim {
   trace(id, limit = 260) {
     const d = DEVICES[id]; const air = d.type === 'drone'; if (d.type !== 'bot' && !air) return [];
     const p = this.prog(id), H = this.home(id), r = { x: H[0], y: H[1], dir: 0 }, out = [[r.x, r.y, 0]];
-    const ctx = { full: () => true, pos: () => [0, 0, 0], draw: () => null, back: () => [], haul: () => null, plug: () => null, goto: () => null, whyNot: () => null, empty: () => false, busy: () => false, start: () => null, topped: () => true, plugged: () => true, fn: p.fn, cond: (c) => { if (c?.k !== 'blocked') return c?.k === 'bagfull' ? !c.not === false : !!c?.not; const v = !!this.block(id, r.x, r.y, r.x + DX[r.dir], r.y + DY[r.dir]); return c.not ? !v : v; } };
+    const ctx = { walkHome: function* () { return false; }, full: () => true, pos: () => [0, 0, 0], draw: () => null, back: () => [], haul: () => null, plug: () => null, goto: () => null, whyNot: () => null, empty: () => false, busy: () => false, start: () => null, topped: () => true, plugged: () => true, fn: p.fn, cond: (c) => { if (c?.k !== 'blocked') return c?.k === 'bagfull' ? !c.not === false : !!c?.not; const v = !!this.block(id, r.x, r.y, r.x + DX[r.dir], r.y + DY[r.dir]); return c.not ? !v : v; } };
     let n = 0;
     for (const a of exec(p.main, ctx)) {
       if (++n > limit || (air && ['seek', 'haul', 'plug', 'goto'].includes(a.op))) break;   // หลังบินไปหาเอง เดาทางต่อไม่ได้

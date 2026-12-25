@@ -16,3 +16,11 @@ test('เก็บเกี่ยวแล้วดินกลับเป็�
   act('plant', { crop: 'lettuce' }); expect(c.c).toBe(null);
   act('till'); act('plant', { crop: 'lettuce' }); expect([c.t, c.c]).toEqual([1, 'lettuce']);
 });
+test('ผักผลไม้ในยุ้งเน่าตามอายุหลังปลดเครื่องแปรรูป ของที่ใช้ไปตัดจากล็อตเก่าก่อน ห้องเย็นยืดอายุ ข้าวไม่เน่า', () => {
+  const s = new Sim(); s.startQuest(); s.addStock('lettuce', 10); s.addStock('wheat', 5);
+  for (let i = 0; i < 2000; i++) s.tick(.5); expect(s.s.stock.lettuce).toBe(10);   // ยังไม่ปลดเครื่องแปรรูป ไม่เน่า
+  s.s.builds.push('mill'); s.tick(3.1); expect(s.freshLeft('lettuce')).toBeGreaterThan(590);
+  for (let i = 0; i < 200; i++) s.tick(1); s.addStock('lettuce', 4); s.s.stock.lettuce -= 3;   // ใช้ไป 3 ชิ้น ตัดจากล็อตเก่า
+  for (let i = 0; i < 405; i++) s.tick(1); expect([s.s.stock.lettuce, s.s.stock.rot]).toEqual([4, 7]); expect(s.s.stock.wheat).toBe(5);
+  for (let i = 0; i < 200; i++) s.tick(1); expect(s.s.stock.lettuce).toBe(0);
+});

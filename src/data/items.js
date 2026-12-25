@@ -83,3 +83,9 @@ export const kindOf = (k) => (['wood', 'soil', 'stone', 'manure', 'rot', 'fert']
 export const MIN_PRICE = .3, BACK = 300, MKT = { crop: 200, mat: 80, food: 420, prod: 520 };
 export const soak = (k) => Math.max(5, MKT[kindOf(k)] / ITEMS[k].sell);
 export const BASE_CAP = { crop: 30, mat: 30, food: 12, prod: 20 };
+// ยุ้ง: ผักผลไม้ (crop) และของแปรรูป (prod) ใช้ช่องร่วมกัน ช่องละ 1 ชนิด ช่องหนึ่งจุตาม BASE_CAP ของชนิดนั้น ชนิดเดียววางได้หลายช่อง
+export const BARN_SLOTS = 8;
+// ของสดเก็บในยุ้งได้กี่วัน เกินแล้วเน่ากลายเป็นของเน่า (ห้องเย็นยืดเป็นสองเท่า) ของที่ไม่อยู่ในนี้ไม่เน่า เช่น ข้าว ข้าวสาลี และของแปรรูป
+export const SHELF = { lettuce: 2, strawberry: 2, rambutan: 2, tomato: 3, mango: 3, grape: 3, chili: 4, corn: 4, carrot: 5, orange: 5, apple: 6, pumpkin: 8 };
+// ของสดเริ่มเน่าเมื่อปลดเครื่องแปรรูปเครื่องแรก (มีทางทำให้เก็บได้นานขึ้นแล้ว)
+export const PROC = ['mill', 'press', 'husker', 'oven', 'packer', 'dryer', 'jampot'];
